@@ -97,7 +97,8 @@
             preferred_version: localStorage.getItem('biblePreferredVersion'),
             progress: progress,
             font_size: localStorage.getItem('bibleFontSize'),
-            theme: localStorage.getItem('bibleAppTheme')
+            theme: localStorage.getItem('bibleAppTheme'),
+            palette: localStorage.getItem('bibleAppPalette')
         };
     }
 
@@ -141,6 +142,7 @@
                     }
                     if (serverData.font_size) localStorage.setItem('bibleFontSize', serverData.font_size);
                     if (serverData.theme) localStorage.setItem('bibleAppTheme', serverData.theme);
+                    if (serverData.palette) { localStorage.setItem('bibleAppPalette', serverData.palette); if (window.MPBPalette) MPBPalette.apply(serverData.palette); }
                 }
                 showToast('Sync completed successfully!', 'success');
                 return true;

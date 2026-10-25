@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <!-- Colour palette (classic / pure black & white) - applied before first paint -->
+    <script src="{{ url_for('static', filename='js/theme-palette.js') }}"></script>
     <!-- Prevent theme flash on page load - MUST be first -->
     <script>
         (function() {
@@ -1588,6 +1590,8 @@
 </style>
     <script data-goatcounter="https://olatideenoch.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
+    <!-- Optional pure black & white palette (activated via <html data-palette="mono">) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-mono.css') }}">
 </head>
 <body {% if chapter_text and selected_chapter %}class="has-audio-player"{% endif %}>
 
@@ -2403,7 +2407,8 @@
                     dailyActivity: JSON.parse(localStorage.getItem('bibleDailyActivity') || '{}'),
                     preferred_version: localStorage.getItem('biblePreferredVersion'),
                     font_size: localStorage.getItem('bibleFontSize'),
-                    theme: localStorage.getItem('bibleAppTheme')
+                    theme: localStorage.getItem('bibleAppTheme'),
+                    palette: localStorage.getItem('bibleAppPalette')
                 };
                 // Include this device's reading-time contribution so minutes
                 // from every device add up on the server (never overwrite).
@@ -2455,6 +2460,10 @@
                     }
                     if (serverData.theme) {
                         localStorage.setItem('bibleAppTheme', serverData.theme);
+                    }
+                    if (serverData.palette) {
+                        localStorage.setItem('bibleAppPalette', serverData.palette);
+                        if (window.MPBPalette) MPBPalette.apply(serverData.palette);
                     }
                     if (serverData.dailyActivity && window.MPB && MPB.applyServerDailyActivity) {
                         MPB.applyServerDailyActivity(serverData.dailyActivity);

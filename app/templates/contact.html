@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <!-- Colour palette (classic / pure black & white) - applied before first paint -->
+    <script src="{{ url_for('static', filename='js/theme-palette.js') }}"></script>
     <!-- Prevent theme flash on page load - MUST be first -->
     <script>
         (function() {
@@ -874,6 +876,8 @@
         }
 </style>
     <script data-goatcounter="https://olatideenoch.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+    <!-- Optional pure black & white palette (activated via <html data-palette="mono">) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-mono.css') }}">
 </head>
 <body>
 
@@ -1242,7 +1246,8 @@
                     progress: getAllReadingProgress(),
                     readingLog: JSON.parse(localStorage.getItem('bibleReadingLog') || '[]'),
                     font_size: localStorage.getItem('bibleFontSize'),
-                    theme: localStorage.getItem('bibleAppTheme')
+                    theme: localStorage.getItem('bibleAppTheme'),
+                    palette: localStorage.getItem('bibleAppPalette')
                 };
                 const r = await fetch('/api/sync', {
                     method: 'POST',
@@ -1257,6 +1262,7 @@
                     if (sd.readingLog) localStorage.setItem('bibleReadingLog', JSON.stringify(sd.readingLog));
                     if (sd.font_size) localStorage.setItem('bibleFontSize', sd.font_size);
                     if (sd.theme) localStorage.setItem('bibleAppTheme', sd.theme);
+                    if (sd.palette) { localStorage.setItem('bibleAppPalette', sd.palette); if (window.MPBPalette) MPBPalette.apply(sd.palette); }
                     showSyncToast('Sync completed!', 'success');
                 } else {
                     showSyncToast('Sync failed.', 'danger');

@@ -31,6 +31,24 @@ def test_sync_round_trip(auth_client):
     assert data["streak"]["total_days_read"] == 1
 
 
+def test_palette_syncs_and_rejects_junk(auth_client):
+    # "mono" = optional pure black & white theme, "classic" = cream / dark brown
+    assert auth_client.post("/api/sync", json={"palette": "mono"}).status_code == 200
+    assert auth_client.get("/api/sync").get_json()["palette"] == "mono"
+
+    # a later sync that doesn't mention the palette keeps the saved one
+    assert auth_client.post("/api/sync", json={"theme": "dark"}).status_code == 200
+    assert auth_client.get("/api/sync").get_json()["palette"] == "mono"
+
+    # switching back is stored as an explicit choice
+    assert auth_client.post("/api/sync", json={"palette": "classic"}).status_code == 200
+    assert auth_client.get("/api/sync").get_json()["palette"] == "classic"
+
+    # unknown values are never stored
+    from app.services.storage import merge_sync_data
+    assert merge_sync_data({"palette": "<script>"}, {})["palette"] is None
+
+
 def test_merge_keeps_newest_and_unions(auth_client):
     from app.services.storage import load_user_sync_data, merge_sync_data
 

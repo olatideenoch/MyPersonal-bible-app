@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <!-- Colour palette (classic / pure black & white) - applied before first paint -->
+    <script src="{{ url_for('static', filename='js/theme-palette.js') }}"></script>
     <!-- Prevent theme flash on page load - MUST be first -->
     <script>
         (function() {
@@ -686,7 +688,43 @@
             border-color: var(--accent-text);
             color: var(--accent-contrast);
         }
+
+        /* ---------- Appearance / colour theme picker ---------- */
+        .theme-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+        .theme-option {
+            position: relative;
+            text-align: left;
+            background: var(--card-bg);
+            color: var(--text-primary);
+            border: 2px solid var(--border-color);
+            border-radius: 16px;
+            padding: 14px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+        }
+        .theme-option:hover { transform: translateY(-2px); border-color: var(--accent-text); }
+        .theme-option:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+        .theme-option[aria-checked="true"] { border-color: var(--accent-text); box-shadow: 0 0 0 1px var(--accent-text); }
+        .theme-option-name { display: block; font-family: 'Lora', serif; font-size: 1.1rem; font-weight: 600; margin-top: 10px; }
+        .theme-option-desc { display: block; color: var(--text-muted); font-size: 0.9rem; }
+        .theme-option-check { position: absolute; top: 12px; right: 12px; font-size: 1.25rem; color: var(--accent-text); opacity: 0; transition: opacity 0.2s ease; background: var(--card-bg); border-radius: 50%; line-height: 1; }
+        .theme-option[aria-checked="true"] .theme-option-check { opacity: 1; }
+
+        /* mini preview: left half = light mode, right half = dark mode (fixed colours on purpose) */
+        .theme-preview { display: flex; height: 86px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(128,128,128,0.35); }
+        .tp-half { flex: 1; padding: 12px 10px; display: flex; flex-direction: column; gap: 7px; justify-content: center; }
+        .tp-half i { display: block; height: 7px; border-radius: 4px; font-style: normal; }
+        .tp-half i:nth-child(1) { width: 70%; height: 9px; }
+        .tp-half i:nth-child(2) { width: 95%; opacity: 0.55; }
+        .tp-half i:nth-child(3) { width: 55%; opacity: 0.55; }
+        .theme-preview-classic .tp-light { background: #faf6ee; } .theme-preview-classic .tp-light i { background: #9a6a1e; }
+        .theme-preview-classic .tp-dark  { background: #1a0f00; } .theme-preview-classic .tp-dark i  { background: #e8b86a; }
+        .theme-preview-mono .tp-light { background: #ffffff; } .theme-preview-mono .tp-light i { background: #000000; }
+        .theme-preview-mono .tp-dark  { background: #000000; } .theme-preview-mono .tp-dark i  { background: #ffffff; }
 </style>
+    <!-- Optional pure black & white palette (activated via <html data-palette="mono">) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-mono.css') }}">
 </head>
 <body>
 
@@ -960,6 +998,34 @@
                 </div>
             </div>
 
+            <!-- Appearance: colour theme -->
+            <div class="dash-card" id="pfAppearanceCard">
+                <h3><i class="fas fa-palette"></i>Appearance</h3>
+                <p class="text-muted small">Pick the look you prefer. Each theme has a light and a dark version &mdash; use the
+                sun / moon button in the top bar to switch between them.</p>
+                <div class="theme-options" role="radiogroup" aria-label="Colour theme">
+                    <button type="button" class="theme-option" role="radio" aria-checked="false" data-palette-option="classic">
+                        <span class="theme-preview theme-preview-classic" aria-hidden="true">
+                            <span class="tp-half tp-light"><i></i><i></i><i></i></span>
+                            <span class="tp-half tp-dark"><i></i><i></i><i></i></span>
+                        </span>
+                        <span class="theme-option-name">Classic</span>
+                        <span class="theme-option-desc">Warm cream &amp; dark brown (default)</span>
+                        <span class="theme-option-check" aria-hidden="true"><i class="fas fa-circle-check"></i></span>
+                    </button>
+                    <button type="button" class="theme-option" role="radio" aria-checked="false" data-palette-option="mono">
+                        <span class="theme-preview theme-preview-mono" aria-hidden="true">
+                            <span class="tp-half tp-light"><i></i><i></i><i></i></span>
+                            <span class="tp-half tp-dark"><i></i><i></i><i></i></span>
+                        </span>
+                        <span class="theme-option-name">Pure</span>
+                        <span class="theme-option-desc">Clean black &amp; white</span>
+                        <span class="theme-option-check" aria-hidden="true"><i class="fas fa-circle-check"></i></span>
+                    </button>
+                </div>
+                <div id="themeOptionStatus" class="small mt-2" aria-live="polite"></div>
+            </div>
+
             <!-- Preferred version -->
             <div class="dash-card">
                 <h3><i class="fas fa-book-bible"></i>My Preferred Bible Version</h3>
@@ -1095,7 +1161,8 @@
                     highlights: JSON.parse(localStorage.getItem('bibleHighlights') || '{}'),
                     progress: getAllReadingProgress(),
                     font_size: localStorage.getItem('bibleFontSize'),
-                    theme: localStorage.getItem('bibleAppTheme')
+                    theme: localStorage.getItem('bibleAppTheme'),
+                    palette: localStorage.getItem('bibleAppPalette')
                 };
                 const r = await fetch('/api/sync', {
                     method: 'POST',
@@ -1109,6 +1176,7 @@
                     if (sd.highlights) localStorage.setItem('bibleHighlights', JSON.stringify(sd.highlights));
                     if (sd.font_size) localStorage.setItem('bibleFontSize', sd.font_size);
                     if (sd.theme) localStorage.setItem('bibleAppTheme', sd.theme);
+                    if (sd.palette) { localStorage.setItem('bibleAppPalette', sd.palette); if (window.MPBPalette) MPBPalette.apply(sd.palette); }
                     showSyncToast('Sync completed!', 'success');
                     if (window.pfLoadAnalytics) window.pfLoadAnalytics();
                 } else {
@@ -1389,6 +1457,49 @@
                         '</div>'
                     ).join('');
             }
+
+            // ── Colour theme (palette) picker ──
+            function initPalettePicker() {
+                const options = document.querySelectorAll('[data-palette-option]');
+                const status = document.getElementById('themeOptionStatus');
+                if (!options.length || !window.MPBPalette) return;
+
+                function paint(palette) {
+                    options.forEach(function (btn) {
+                        btn.setAttribute('aria-checked', btn.getAttribute('data-palette-option') === palette ? 'true' : 'false');
+                    });
+                }
+                function setStatus(msg) {
+                    if (!status) return;
+                    status.innerHTML = '<i class="fas fa-check-circle me-1" style="color: var(--accent-text);"></i>' + msg;
+                }
+                paint(MPBPalette.get());
+
+                options.forEach(function (btn) {
+                    btn.addEventListener('click', async function () {
+                        const palette = btn.getAttribute('data-palette-option');
+                        MPBPalette.set(palette);
+                        paint(palette);
+                        if (window.pfRedrawCharts) window.pfRedrawCharts();
+                        // keep the choice on the account so it follows you to other devices
+                        try {
+                            const res = await fetch('/api/sync', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ palette: palette })
+                            });
+                            setStatus(res.ok ? 'Theme saved to your account.' : 'Theme saved on this device.');
+                        } catch (e) {
+                            setStatus('Theme saved on this device (offline).');
+                        }
+                    });
+                });
+
+                // if a sync changed the palette elsewhere, reflect it here
+                window.addEventListener('mpb:palettechange', function (e) { paint(e.detail.palette); });
+                window.addEventListener('storage', function () { paint(MPBPalette.get()); });
+            }
+            initPalettePicker();
 
             // ── Preferred Bible version selector ──
             async function initVersionPreference() {

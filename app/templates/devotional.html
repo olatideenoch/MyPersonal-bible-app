@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <!-- Colour palette (classic / pure black & white) - applied before first paint -->
+    <script src="{{ url_for('static', filename='js/theme-palette.js') }}"></script>
     <!-- Prevent theme flash on page load - MUST be first -->
     <script>
         (function() {
@@ -101,6 +103,8 @@
         }
 
 </style>
+    <!-- Optional pure black & white palette (activated via <html data-palette="mono">) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-mono.css') }}">
 </head>
 <body>
 

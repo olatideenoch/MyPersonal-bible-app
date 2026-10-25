@@ -17,6 +17,9 @@ def get_user_sync_file(user_id: str) -> Path:
     safe_id = re.sub(r'[^a-zA-Z0-9_-]', '_', user_id)
     return Config.SYNC_DATA_DIR / f"{safe_id}.json"
 
+VALID_PALETTES = ("classic", "mono")
+
+
 def load_user_sync_data(user_id: str) -> dict:
     sync_file = get_user_sync_file(user_id)
     if sync_file.exists():
@@ -44,6 +47,7 @@ def load_user_sync_data(user_id: str) -> dict:
         "dailyActivity": {},
         "dailyActivityContrib": {},
         "theme": None,
+        "palette": None,
         "last_sync": None
     }
 
@@ -252,6 +256,10 @@ def merge_sync_data(local_data: dict, server_data: dict) -> dict:
 
     merged["font_size"] = local_data.get("font_size") or server_data.get("font_size")
     merged["theme"] = local_data.get("theme") or server_data.get("theme")
+    # Colour palette: "classic" (cream / dark brown) or "mono" (pure black & white).
+    # Anything else is discarded so a bad client can't store junk.
+    palette = local_data.get("palette") or server_data.get("palette")
+    merged["palette"] = palette if palette in VALID_PALETTES else None
     
     return merged
 
