@@ -3,133 +3,139 @@
    ------------------------------------------------------------
    Optional alternative to the default "classic" palette
    (cream in light mode, dark brown in dark mode).
+   v2.24: softened to calm greys (soft charcoal #121212 instead of pure
+   black, off-white text instead of pure white) to reduce glare.
 
    Switched with   <html data-palette="mono">   (see js/theme-palette.js)
    and works together with the normal light / dark toggle:
 
-     html[data-palette="mono"]                       -> pure white
-     html[data-palette="mono"][data-theme="dark"]    -> pure black
+     html[data-palette="mono"]                       -> soft white
+     html[data-palette="mono"][data-theme="dark"]    -> soft charcoal
 
    Every page defines its own copy of the colour variables, so this file
    simply re-defines the SAME variable names with higher specificity.
    It must be linked AFTER each page's own <style> block.
    ============================================================ */
 
-/* ---------- Light: white paper, black ink ---------- */
+/* ---------- Light: soft white paper, charcoal ink ---------- */
 html[data-palette="mono"] {
     color-scheme: light;
 
-    --bg-primary: #ffffff;
+    --bg-primary: #fafafa;
     --bg-secondary: #ffffff;
-    --bg-tertiary: #f2f2f2;
-    --text-primary: #000000;
-    --text-secondary: #262626;
-    --text-muted: #595959;
-    --accent-primary: #000000;
-    --accent-secondary: #000000;
-    --accent-text: #000000;
+    --bg-tertiary: #f0f0f0;
+    --text-primary: #1f1f1f;
+    --text-secondary: #3a3a3a;
+    --text-muted: #6b6b6b;
+    --accent-primary: #2e2e2e;
+    --accent-secondary: #4a4a4a;
+    --accent-text: #2e2e2e;
     --accent-contrast: #ffffff;
     --card-bg: #ffffff;
-    --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-    --border-color: rgba(0, 0, 0, 0.16);
-    --navbar-bg: rgba(255, 255, 255, 0.96);
-    --footer-bg: #000000;
-    --footer-text: #d9d9d9;
-    --hero-overlay: linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.62));
+    --card-shadow: 0 6px 22px rgba(0, 0, 0, 0.06);
+    --border-color: rgba(0, 0, 0, 0.1);
+    --navbar-bg: rgba(250, 250, 250, 0.95);
+    --footer-bg: #1f1f1f;
+    --footer-text: #cfcfcf;
+    --hero-overlay: linear-gradient(rgba(24, 24, 24, 0.78), rgba(24, 24, 24, 0.62));
     --input-bg: #ffffff;
-    --input-border: #b3b3b3;
-    --btn-light-bg: #f2f2f2;
-    --btn-light-border: #d4d4d4;
+    --input-border: #c9c9c9;
+    --btn-light-bg: #f0f0f0;
+    --btn-light-border: #dcdcdc;
     --section-bg: #ffffff;
-    --btn-primary-bg: #000000;
+    --btn-primary-bg: #2e2e2e;
     --btn-primary-text: #ffffff;
-    --btn-primary-hover: #333333;
-    --btn-success-bg: #000000;
+    --btn-primary-hover: #4a4a4a;
+    --btn-success-bg: #2e2e2e;
     --btn-success-text: #ffffff;
-    --btn-success-hover: #333333;
+    --btn-success-hover: #4a4a4a;
 
     /* page-specific variables */
-    --filter-tab-bg: rgba(0, 0, 0, 0.06);
-    --filter-tab-active-bg: #000000;
+    --filter-tab-bg: rgba(0, 0, 0, 0.05);
+    --filter-tab-active-bg: #2e2e2e;
     --filter-tab-active-text: #ffffff;
     --filter-search-bg: #ffffff;
-    --filter-search-border: rgba(0, 0, 0, 0.3);
+    --filter-search-border: rgba(0, 0, 0, 0.2);
     --filter-card-bg: #ffffff;
-    --filter-count-color: #595959;
-    --highlight-bg: rgba(0, 0, 0, 0.08);
-    --highlight-border: #000000;
-    --breadcrumb-bg: rgba(255, 255, 255, 0.85);
-    --warning-bg: rgba(0, 0, 0, 0.05);
-    --warning-border: #000000;
-    --chart-grid: rgba(0, 0, 0, 0.1);
+    --filter-count-color: #6b6b6b;
+    --highlight-bg: rgba(0, 0, 0, 0.06);
+    --highlight-border: #2e2e2e;
+    --breadcrumb-bg: rgba(250, 250, 250, 0.85);
+    --warning-bg: rgba(0, 0, 0, 0.04);
+    --warning-border: #2e2e2e;
+    --chart-grid: rgba(0, 0, 0, 0.08);
 
     /* install.html uses its own names */
     --bg-card: #ffffff;
-    --accent: #000000;
-    --accent-dark: #000000;
-    --border: rgba(0, 0, 0, 0.16);
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    --accent: #2e2e2e;
+    --accent-dark: #2e2e2e;
+    --border: rgba(0, 0, 0, 0.1);
+    --shadow: 0 6px 22px rgba(0, 0, 0, 0.06);
 
     /* helpers used by the overrides below */
-    --mono-ring: rgba(0, 0, 0, 0.28);
-    --mono-soft: rgba(0, 0, 0, 0.06);
+    --mono-ring: rgba(0, 0, 0, 0.22);
+    --mono-soft: rgba(0, 0, 0, 0.045);
+    --mono-surface: #f0f0f0;
 }
 
-/* ---------- Dark: pure black, white ink ---------- */
+/* ---------- Dark: soft charcoal (not pure black), off-white ink ----------
+   Calm, low-glare reading colours in the style of popular Bible apps:
+   page #121212, cards #1b1b1b, text #e8e8e8 (never pure white).          */
 html[data-palette="mono"][data-theme="dark"] {
     color-scheme: dark;
 
-    --bg-primary: #000000;
-    --bg-secondary: #0b0b0b;
-    --bg-tertiary: #1a1a1a;
-    --text-primary: #ffffff;
-    --text-secondary: #e6e6e6;
-    --text-muted: #a3a3a3;
-    --accent-primary: #ffffff;
-    --accent-secondary: #ffffff;
-    --accent-text: #ffffff;
-    --accent-contrast: #000000;
-    --card-bg: #0b0b0b;
-    --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
-    --border-color: rgba(255, 255, 255, 0.2);
-    --navbar-bg: rgba(0, 0, 0, 0.96);
-    --footer-bg: #000000;
-    --footer-text: #a3a3a3;
-    --hero-overlay: linear-gradient(rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.7));
-    --input-bg: #000000;
-    --input-border: #4d4d4d;
-    --btn-light-bg: #0b0b0b;
-    --btn-light-border: #4d4d4d;
-    --section-bg: #000000;
-    --btn-primary-bg: #ffffff;
-    --btn-primary-text: #000000;
-    --btn-primary-hover: #d1d1d1;
-    --btn-success-bg: #ffffff;
-    --btn-success-text: #000000;
-    --btn-success-hover: #d1d1d1;
+    --bg-primary: #121212;
+    --bg-secondary: #1b1b1b;
+    --bg-tertiary: #242424;
+    --text-primary: #e8e8e8;
+    --text-secondary: #c9c9c9;
+    --text-muted: #9a9a9a;
+    --accent-primary: #d9d9d9;
+    --accent-secondary: #b5b5b5;
+    --accent-text: #e8e8e8;
+    --accent-contrast: #121212;
+    --card-bg: #1b1b1b;
+    --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    --border-color: rgba(255, 255, 255, 0.1);
+    --navbar-bg: rgba(18, 18, 18, 0.95);
+    --footer-bg: #0e0e0e;
+    --footer-text: #9a9a9a;
+    --hero-overlay: linear-gradient(rgba(14, 14, 14, 0.84), rgba(14, 14, 14, 0.66));
+    --input-bg: #161616;
+    --input-border: #3a3a3a;
+    --btn-light-bg: #222222;
+    --btn-light-border: #3a3a3a;
+    --section-bg: #121212;
+    --btn-primary-bg: #dcdcdc;
+    --btn-primary-text: #121212;
+    --btn-primary-hover: #c4c4c4;
+    --btn-success-bg: #dcdcdc;
+    --btn-success-text: #121212;
+    --btn-success-hover: #c4c4c4;
 
-    --filter-tab-bg: rgba(255, 255, 255, 0.08);
-    --filter-tab-active-bg: #ffffff;
-    --filter-tab-active-text: #000000;
-    --filter-search-bg: #000000;
-    --filter-search-border: rgba(255, 255, 255, 0.3);
-    --filter-card-bg: #0b0b0b;
-    --filter-count-color: #a3a3a3;
-    --highlight-bg: rgba(255, 255, 255, 0.14);
-    --highlight-border: #ffffff;
-    --breadcrumb-bg: rgba(0, 0, 0, 0.7);
-    --warning-bg: rgba(255, 255, 255, 0.08);
-    --warning-border: #ffffff;
-    --chart-grid: rgba(255, 255, 255, 0.12);
+    --filter-tab-bg: rgba(255, 255, 255, 0.07);
+    --filter-tab-active-bg: #dcdcdc;
+    --filter-tab-active-text: #121212;
+    --filter-search-bg: #161616;
+    --filter-search-border: rgba(255, 255, 255, 0.2);
+    --filter-card-bg: #1b1b1b;
+    --filter-count-color: #9a9a9a;
+    --highlight-bg: rgba(255, 255, 255, 0.1);
+    --highlight-border: #d9d9d9;
+    --breadcrumb-bg: rgba(18, 18, 18, 0.75);
+    --warning-bg: rgba(255, 255, 255, 0.06);
+    --warning-border: #b5b5b5;
+    --chart-grid: rgba(255, 255, 255, 0.1);
 
-    --bg-card: #0b0b0b;
-    --accent: #ffffff;
-    --accent-dark: #ffffff;
-    --border: rgba(255, 255, 255, 0.2);
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+    --bg-card: #1b1b1b;
+    --accent: #d9d9d9;
+    --accent-dark: #d9d9d9;
+    --border: rgba(255, 255, 255, 0.1);
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 
-    --mono-ring: rgba(255, 255, 255, 0.35);
-    --mono-soft: rgba(255, 255, 255, 0.08);
+    --mono-ring: rgba(255, 255, 255, 0.28);
+    --mono-soft: rgba(255, 255, 255, 0.06);
+    --mono-surface: #242424;
 }
 
 /* ============================================================
@@ -149,34 +155,59 @@ html[data-palette="mono"] .form-select:focus {
 html[data-palette="mono"] .tool-card:hover,
 html[data-palette="mono"] .topic-card:hover,
 html[data-palette="mono"] .reading-item:hover {
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
 }
 html[data-palette="mono"][data-theme="dark"] .tool-card:hover,
 html[data-palette="mono"][data-theme="dark"] .topic-card:hover,
 html[data-palette="mono"][data-theme="dark"] .reading-item:hover {
-    box-shadow: 0 14px 34px rgba(255, 255, 255, 0.08);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+    border-color: rgba(255, 255, 255, 0.2);
 }
 
-/* Round icon badges that used a gold/brown gradient */
+/* Round icon badges that used a gold/brown gradient.
+   The icon colour was hard-coded white in several pages, which turned into
+   white-on-white (invisible) once the badge itself became light in dark mode.
+   Always use the "contrast" colour so the icon is visible in BOTH modes.   */
 html[data-palette="mono"] .continue-home-icon,
 html[data-palette="mono"] .reading-book-icon,
 html[data-palette="mono"] .welcome-cross,
+html[data-palette="mono"] .by-promo-icon,
 html[data-palette="mono"] .achievement-item.earned .ach-icon {
     background: var(--accent-primary);
     color: var(--accent-contrast);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+html[data-palette="mono"] .continue-home-icon i,
+html[data-palette="mono"] .reading-book-icon i,
+html[data-palette="mono"] .welcome-cross i,
+html[data-palette="mono"] .by-promo-icon i,
+html[data-palette="mono"] .achievement-item.earned .ach-icon i {
+    color: inherit;
+}
+
+/* Other filled "accent" controls whose text was hard-coded white */
+html[data-palette="mono"] .year-tab.active {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--accent-contrast);
+}
+html[data-palette="mono"] .btn-outline-secondary:hover,
+html[data-palette="mono"] .btn-check:checked + .btn-outline-secondary {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--accent-contrast);
 }
 
 /* Home hero badges / chips (translucent brown + gold text) */
 html[data-palette="mono"] .hero-badge,
 html[data-palette="mono"] .hero-chip {
-    background: rgba(0, 0, 0, 0.55);
-    border-color: rgba(255, 255, 255, 0.45);
-    color: #ffffff;
+    background: rgba(20, 20, 20, 0.5);
+    border-color: rgba(255, 255, 255, 0.3);
+    color: #f0f0f0;
 }
 html[data-palette="mono"] .hero-badge i,
 html[data-palette="mono"] .hero-chip strong {
-    color: #ffffff;
+    color: #f0f0f0;
 }
 
 /* Bible-in-a-year completed rows */
@@ -222,25 +253,91 @@ html[data-palette="mono"] .stat-pill .fa-hourglass-half {
 /* Android-app download banner on the home page (inline gold -> brown gradient) */
 html[data-palette="mono"] .apk-banner-box,
 html[data-palette="mono"] [data-apk-banner] {
-    background: #000000 !important;
-    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: #2a2a2a !important;
+    color: #f0f0f0 !important;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18) !important;
+}
+html[data-palette="mono"][data-theme="dark"] .apk-banner-box,
+html[data-palette="mono"][data-theme="dark"] [data-apk-banner] {
+    background: #1b1b1b !important;
 }
 
 /* Welcome / help modal shadow */
 html[data-palette="mono"] .welcome-modal {
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
 }
 html[data-palette="mono"][data-theme="dark"] .welcome-modal {
-    box-shadow: 0 30px 80px rgba(255, 255, 255, 0.08);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
     border: 1px solid var(--border-color);
 }
 
 /* Text selection */
 html[data-palette="mono"] ::selection {
-    background: #000000;
+    background: #2e2e2e;
     color: #ffffff;
 }
 html[data-palette="mono"][data-theme="dark"] ::selection {
-    background: #ffffff;
-    color: #000000;
+    background: #d9d9d9;
+    color: #121212;
 }
+
+/* ============================================================
+   v2.24 - calm-theme fixes
+   ============================================================ */
+
+/* Home hero outline buttons: cream (#f2e8d0) -> neutral off-white */
+html[data-palette="mono"] .btn-outline-hero {
+    border-color: rgba(255, 255, 255, 0.7);
+    color: #f5f5f5;
+}
+html[data-palette="mono"] .btn-outline-hero:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+/* Round icon tiles with their own coloured background (e.g. "Build your own
+   plan") need a white icon; it used to inherit the dark text colour. */
+html[data-palette="mono"] .tool-icon {
+    color: #ffffff;
+}
+
+/* Green "My Notes" floating button: white icon on #4caf50 is too faint */
+html[data-palette="mono"] .notes-toggle {
+    background: #2e7d32;
+}
+
+/* Small coloured status icons that were hard-coded as inline colours.
+   They are fine on a dark page but too pale on the light page, so use
+   deeper shades of the same hues in light mode only. */
+html[data-palette="mono"]:not([data-theme="dark"]) i[style*="#ffd700"] { color: #a67c00 !important; }
+html[data-palette="mono"]:not([data-theme="dark"]) i[style*="#4caf50"] { color: #2e7d32 !important; }
+html[data-palette="mono"]:not([data-theme="dark"]) i[style*="#ff9800"] { color: #c25e00 !important; }
+html[data-palette="mono"]:not([data-theme="dark"]) i[style*="#64b5f6"] { color: #1e6fb8 !important; }
+html[data-palette="mono"]:not([data-theme="dark"]) i[style*="#e91e63"] { color: #c2185b !important; }
+html[data-palette="mono"]:not([data-theme="dark"]) i[style*="#9c27b0"] { color: #7b1fa2 !important; }
+html[data-palette="mono"]:not([data-theme="dark"]) span[style*="#ff9800"] { color: #c25e00 !important; }
+html[data-palette="mono"]:not([data-theme="dark"]) span[style*="#4caf50"] { color: #2e7d32 !important; }
+
+/* Grey Bootstrap "outline-secondary" buttons (e.g. Devotional "Next") used
+   Bootstrap's mid-grey, which is too dim on the charcoal page */
+html[data-palette="mono"][data-theme="dark"] .btn-outline-secondary {
+    color: var(--text-secondary);
+    border-color: var(--input-border);
+}
+html[data-palette="mono"][data-theme="dark"] .btn-outline-secondary:hover {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--accent-contrast);
+}
+
+/* Quieter scrollbars on the charcoal theme */
+html[data-palette="mono"][data-theme="dark"] {
+    scrollbar-color: #3a3a3a #121212;
+}
+
+/* Purple "Command" label icon is too dark on the charcoal cards */
+html[data-palette="mono"][data-theme="dark"] i[style*="#9c27b0"] { color: #ce93d8 !important; }
+
+/* Green "Today" chip: white on #4caf50 is too faint */
+html[data-palette="mono"] .today-chip { background: #2e7d32; }

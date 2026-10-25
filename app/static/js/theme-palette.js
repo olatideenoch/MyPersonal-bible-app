@@ -6,7 +6,7 @@
      2. Palette -> classic / mono        (data-palette, this file)
 
    classic = cream (light) + dark brown (dark)   <- default
-   mono    = pure white (light) + pure black (dark)
+   mono    = soft white (light) + soft charcoal (dark)
 
    This file is loaded synchronously in <head> on every page so the
    palette is applied before first paint (no flash of the wrong colours).
@@ -21,7 +21,7 @@
     // Colour of the browser / status bar (PWA theme-color meta tag)
     var BAR_COLORS = {
         classic: { light: '#3d2205', dark: '#3d2205' },
-        mono: { light: '#ffffff', dark: '#000000' }
+        mono: { light: '#fafafa', dark: '#121212' }
     };
 
     function stored() {
