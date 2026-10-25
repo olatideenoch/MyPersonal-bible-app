@@ -1022,6 +1022,59 @@
         return { available: false, public_key: '' };
     }
 
+    // True when an existing browser subscription was made with a different
+    // VAPID public key than the server uses now (e.g. keys were regenerated).
+    // Such a subscription can never receive a push, so it must be replaced.
+    function pushKeyMatches(sub, publicKey) {
+        try {
+            const current = sub.options && sub.options.applicationServerKey;
+            if (!current) return true; // browser doesn't expose it - assume fine
+            const a = new Uint8Array(current);
+            const b = urlBase64ToUint8Array(publicKey);
+            if (a.length !== b.length) return false;
+            for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+            return true;
+        } catch (e) { return true; }
+    }
+
+    // Get a working subscription (re-using the current one when it is valid).
+    async function pushGetOrCreateSubscription(reg, publicKey) {
+        let sub = await reg.pushManager.getSubscription();
+        if (sub && !pushKeyMatches(sub, publicKey)) {
+            try { await sub.unsubscribe(); } catch (e) { /* ignore */ }
+            sub = null;
+        }
+        if (!sub) {
+            sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(publicKey)
+            });
+        }
+        return sub;
+    }
+
+    // Runs quietly on every page load for people who turned reminders on.
+    // The server keeps subscribers in a file, so after a redeploy / restart
+    // without a persistent disk it forgets them and the daily push silently
+    // stops. Re-sending the (unchanged) subscription restores it; the endpoint
+    // is idempotent, so this is cheap and safe.
+    async function pushResync() {
+        try {
+            if (!pushSupported()) return;
+            if (localStorage.getItem(PUSH_STATE_KEY) !== 'on') return;
+            if (Notification.permission !== 'granted') return;
+            const cfg = await pushGetConfig();
+            if (!cfg.available) return;
+            const reg = await navigator.serviceWorker.ready;
+            const sub = await pushGetOrCreateSubscription(reg, cfg.public_key);
+            await fetch('/api/push/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ subscription: sub.toJSON(), enabled: true })
+            });
+        } catch (e) { /* offline or unsupported - try again next visit */ }
+    }
+
     async function pushStatus() {
         if (!pushSupported()) return 'unsupported';
         const cfg = await pushGetConfig();
@@ -1106,13 +1159,7 @@
                 return;
             }
             const reg = await navigator.serviceWorker.ready;
-            let sub = await reg.pushManager.getSubscription();
-            if (!sub) {
-                sub = await reg.pushManager.subscribe({
-                    userVisibleOnly: true,
-                    applicationServerKey: urlBase64ToUint8Array(cfg.public_key)
-                });
-            }
+            const sub = await pushGetOrCreateSubscription(reg, cfg.public_key);
             const res = await fetch('/api/push/subscribe', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -1409,6 +1456,7 @@
         jumpToReference: jumpToReference,
         getPreferredVersion: getPreferredVersion,
         pushToggle: pushToggle,
+        pushResync: pushResync,
         pushStatus: pushStatus,
         startReadingTracker: startReadingTracker,
         trackChapterRead: trackChapterRead,
@@ -1639,6 +1687,7 @@
         btn.addEventListener('click', function (e) { e.preventDefault(); pushToggle(); });
     });
     refreshPushUI();
+    pushResync();
     autoRestoreSync();
     if (window.MPB_BOOK_SLUGS === undefined) {
         // Default list of book slugs (used by parseReference)

@@ -7,7 +7,9 @@ change (see DATA_STORAGE.md).
 """
 import datetime as dt
 import json
+import os
 import re
+import threading
 from pathlib import Path
 
 from app.config import Config
@@ -266,20 +268,30 @@ def merge_sync_data(local_data: dict, server_data: dict) -> dict:
 def _push_subs_file() -> Path:
     return Config.SYNC_DATA_DIR / "push_subscriptions.json"
 
+# One lock for every read-modify-write of the subscriber list, so a person
+# subscribing while the daily send is pruning dead endpoints can't be lost.
+PUSH_SUBS_LOCK = threading.RLock()
+
 def _load_push_subs() -> list:
     f = _push_subs_file()
     if f.exists():
         try:
             with open(f, 'r', encoding='utf-8') as fh:
-                return json.load(fh)
+                data = json.load(fh)
+                return data if isinstance(data, list) else []
         except Exception as e:
             print(f"Error loading push subscriptions: {e}")
     return []
 
 def _save_push_subs(subs: list) -> bool:
+    """Write atomically (temp file + rename) so a crash can't leave a half-written file."""
     try:
-        with open(_push_subs_file(), 'w', encoding='utf-8') as fh:
+        target = _push_subs_file()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(".json.tmp")
+        with open(tmp, 'w', encoding='utf-8') as fh:
             json.dump(subs, fh)
+        os.replace(tmp, target)
         return True
     except Exception as e:
         print(f"Error saving push subscriptions: {e}")

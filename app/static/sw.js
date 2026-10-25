@@ -6,7 +6,7 @@
      - Static assets (CDN css/js/fonts): cache-first
    Bump CACHE_VERSION when deploying a new version.
    ============================================================ */
-const CACHE_VERSION = 'mpb-v19';
+const CACHE_VERSION = 'mpb-v21';
 const RUNTIME_CACHE = CACHE_VERSION + '-runtime';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 
@@ -134,4 +134,37 @@ self.addEventListener('notificationclick', (event) => {
             return clients.openWindow(target);
         })
     );
+});
+
+/* ============================================================
+   The browser can silently replace/expire a push subscription.
+   When that happens, subscribe again and tell the server so the
+   daily verse keeps arriving without the user doing anything.
+   ============================================================ */
+function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = atob(base64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; ++i) out[i] = raw.charCodeAt(i);
+    return out;
+}
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+    event.waitUntil((async () => {
+        try {
+            const res = await fetch('/api/push/config');
+            const cfg = await res.json();
+            if (!cfg.available) return;
+            const sub = await self.registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(cfg.public_key),
+            });
+            await fetch('/api/push/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ subscription: sub.toJSON(), enabled: true }),
+            });
+        } catch (e) { /* will be re-synced on the next page visit */ }
+    })());
 });

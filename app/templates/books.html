@@ -2786,21 +2786,33 @@
                     const chapterHighlights = highlights[chapterKey] || [];
                     const isHighlighted = chapterHighlights.indexOf(verseNum) > -1;
                     const verseText = (verseElement.querySelector('.verse-text') || {}).textContent || '';
+                    const currentColor = (highlightColors[chapterKey] || {})[String(verseNum)] || 'yellow';
+                    const currentLabel = getVerseLabel(verseNum);
 
-                    if (selectedColor === '') {
-                        // Eraser: remove highlight + label
+                    // Tapping a verse that is already highlighted in the selected colour
+                    // un-highlights it (no need to pick the eraser). The eraser still works too.
+                    // Exception: if a *different* label is selected, the tap adds that label instead.
+                    const addingNewLabel = !!selectedLabel && selectedLabel !== currentLabel;
+                    const shouldRemove = selectedColor === '' ||
+                        (isHighlighted && currentColor === selectedColor && !addingNewLabel);
+
+                    if (shouldRemove) {
+                        // Remove highlight + label
                         if (isHighlighted) {
                             chapterHighlights.splice(chapterHighlights.indexOf(verseNum), 1);
                             applyHighlightClass(verseElement, '');
                             setVerseColor(verseNum, '', false);
                         }
-                        if (getVerseLabel(verseNum)) {
+                        if (currentLabel) {
                             setVerseLabel(verseNum, '', '', false);
                             renderLabelBadge(verseNum);
                         }
                     } else {
                         if (!isHighlighted) {
                             chapterHighlights.push(verseNum);
+                        }
+                        // new highlight, or tapping a highlighted verse with a different colour = recolour
+                        if (!isHighlighted || currentColor !== selectedColor) {
                             applyHighlightClass(verseElement, selectedColor);
                             setVerseColor(verseNum, selectedColor, false);
                         }
@@ -2851,6 +2863,9 @@
                 document.querySelectorAll('.verse-item').forEach(item => {
                     item.addEventListener('click', (e) => {
                         if (!e.target.closest('.bookmark-btn') && !e.target.closest('.verse-action-btn')) {
+                            // Dragging to select text to copy must not toggle the highlight
+                            const sel = window.getSelection && window.getSelection();
+                            if (sel && !sel.isCollapsed && String(sel).trim()) return;
                             handleVerseClick(item, parseInt(item.dataset.verse));
                         }
                     });
