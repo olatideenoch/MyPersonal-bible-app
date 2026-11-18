@@ -472,22 +472,9 @@
             }
 
             async function loadServerCustomPlans() {
-                if (!authenticated) return;
-                try {
-                    const res = await fetch('/api/sync');
-                    if (res.ok) {
-                        const data = await res.json();
-                        if (data.customPlans) {
-                            const merged = Object.assign({}, data.customPlans, localCustomPlans());
-                            saveLocalCustomPlans(merged);
-                            await fetch('/api/sync', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ customPlans: merged })
-                            });
-                        }
-                    }
-                } catch (e) { /* offline */ }
+                // The shared sync engine merges custom plans (including deletions) with the server
+                if (!authenticated || !(window.MPB && MPB.syncNow)) return;
+                try { await MPB.syncNow({ silent: true }); } catch (e) { /* offline */ }
             }
 
             function localPlans() {
@@ -511,24 +498,8 @@
             }
 
             async function loadServerPlans() {
-                try {
-                    const res = await fetch('/api/sync');
-                    if (res.ok) {
-                        const data = await res.json();
-                        if (data.plans) {
-                            saveLocalPlans(mergePlans(localPlans(), data.plans));
-                            // Push merged back to server so both stay in sync
-                            const all = localPlans();
-                            await fetch('/api/sync', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ plans: all })
-                            });
-                        }
-                    } else if (res.status === 401) {
-                        authenticated = false;
-                    }
-                } catch (e) { /* offline */ }
+                if (!(window.MPB && MPB.syncNow)) return;
+                try { await MPB.syncNow({ silent: true }); } catch (e) { /* offline */ }
             }
 
             function progressFor(planId) {

@@ -2477,47 +2477,8 @@
         }
         
         async function syncNow() {
-            if (!USER_AUTHENTICATED) {
-                showSyncToast('Please sign in to sync your data', 'warning');
-                return;
-            }
-            showSyncToast('Syncing your data...');
-            try {
-                const ld = {
-                    bookmarks: JSON.parse(localStorage.getItem('bibleBookmarks') || '[]'),
-                    highlights: JSON.parse(localStorage.getItem('bibleHighlights') || '{}'),
-                    progress: getAllReadingProgress(),
-                    readingLog: JSON.parse(localStorage.getItem(STREAK_LOG_KEY) || '[]'),
-                    dailyActivity: JSON.parse(localStorage.getItem('bibleDailyActivity') || '{}'),
-                    preferred_version: localStorage.getItem('biblePreferredVersion'),
-                    font_size: localStorage.getItem('bibleFontSize'),
-                    theme: localStorage.getItem('bibleAppTheme'),
-                    palette: localStorage.getItem('bibleAppPalette')
-                };
-                const r = await fetch('/api/sync', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(ld)
-                });
-                if (r.ok) {
-                    const sr = await fetch('/api/sync');
-                    const sd = await sr.json();
-                    if (sd.bookmarks) localStorage.setItem('bibleBookmarks', JSON.stringify(sd.bookmarks));
-                    if (sd.highlights) localStorage.setItem('bibleHighlights', JSON.stringify(sd.highlights));
-                    if (sd.readingLog) {
-                        localStorage.setItem(STREAK_LOG_KEY, JSON.stringify(sd.readingLog));
-                        renderStreakBadge(computeStreakFromLog(sd.readingLog));
-                    }
-                    if (sd.font_size) localStorage.setItem('bibleFontSize', sd.font_size);
-                    if (sd.theme) localStorage.setItem('bibleAppTheme', sd.theme);
-                    if (sd.palette) { localStorage.setItem('bibleAppPalette', sd.palette); if (window.MPBPalette) MPBPalette.apply(sd.palette); }
-                    showSyncToast('Sync completed!', 'success');
-                } else {
-                    showSyncToast('Sync failed.', 'danger');
-                }
-            } catch (e) {
-                showSyncToast('Sync failed.', 'danger');
-            }
+            // One shared sync engine (app-common.js) handles every page identically.
+            return (window.MPB && MPB.syncNow) ? MPB.syncNow() : false;
         }
 
         function showQlMessage(msg, type = 'danger') {
@@ -3077,13 +3038,7 @@
             init();
         })();
 
-        if (USER_AUTHENTICATED) {
-            window.addEventListener('load', () => {
-                setTimeout(() => {
-                    syncNow();
-                }, 2000);
-            });
-        }
+        // Syncing is automatic (shared engine in app-common.js)
 
         // ── Books Browser (search & testament filter) ──
         let currentTestament = 'all';

@@ -8,7 +8,9 @@ from requests_oauthlib import OAuth2Session
 from app.bible.plans import BIBLE_YEAR_PLAN, BIBLE_YEAR_TOTAL_DAYS
 from app.services.analytics import compute_bible_year_progress, compute_profile_analytics, compute_streak
 from app.services.storage import (
+    apply_sync_delta,
     effective_daily_activity,
+    locked_user_route,
     load_user_sync_data,
     merge_sync_data,
     save_user_sync_data,
@@ -78,22 +80,59 @@ def logout():
     session.pop('user', None)
     return redirect(url_for('main.index'))
 
+def _sync_response(data: dict, today: str = ''):
+    """Everything a device needs after a sync: the merged copy plus
+    streak / Bible-in-a-Year progress and the cross-device activity totals."""
+    out = dict(data)
+    out['streak'] = compute_streak(out.get('readingLog', []), today=today)
+    out['bibleYearProgress'] = compute_bible_year_progress(out.get('bibleYear', {}))
+    # Resolve reading-time minutes / chapters across devices (sum of per-device contributions)
+    out['dailyActivity'] = effective_daily_activity(out)
+    return out
+
+
 @bp.route('/api/sync', methods=['POST'])
+@locked_user_route
 def sync_data():
+    """Two protocols share this URL.
+
+    v2 (current app): the device sends only what it added / changed / removed
+    since its last sync (`add`, `del`) plus its own reading-time numbers. The
+    server applies that to its copy and answers with the full merged copy.
+    Because deletions are explicit, removing a note on one device removes it
+    everywhere instead of being "restored" by a device that still had it.
+
+    legacy: an older cached page sends its whole local copy; it is merged by
+    union as before (nothing is ever lost, but nothing is deleted either).
+    """
     if 'user' not in session:
         return jsonify({'error': 'Not authenticated'}), 401
-    
+
     user_id = session['user']['id']
-    data = request.get_json()
-    
+    data = request.get_json(silent=True)
+
     if not data:
         return jsonify({'error': 'No data provided'}), 400
-    
+
     server_data = load_user_sync_data(user_id)
-    merged_data = merge_sync_data(data, server_data)
-    
+
+    if data.get('sync_v') == 2:
+        known_id = data.get('server_id')
+        # The device built its delta against a different copy than the one we
+        # hold now (server file wiped / first ever sync): ask for everything.
+        if not data.get('full') and known_id != server_data.get('server_id'):
+            return jsonify({'success': False, 'need_full': True,
+                            'server_id': server_data.get('server_id'), 'rev': server_data.get('rev', 0)})
+        merged_data = apply_sync_delta(server_data, data)
+    else:
+        merged_data = merge_sync_data(data, server_data)
+
     if save_user_sync_data(user_id, merged_data):
-        return jsonify({'success': True, 'message': 'Data synced successfully'})
+        resp = {'success': True, 'message': 'Data synced successfully',
+                'server_id': merged_data.get('server_id'), 'rev': merged_data.get('rev', 0)}
+        if data.get('sync_v') == 2:
+            resp['data'] = _sync_response(merged_data, data.get('today', ''))
+        return jsonify(resp)
     else:
         return jsonify({'error': 'Failed to save data'}), 500
 
@@ -101,17 +140,16 @@ def sync_data():
 def get_sync_data():
     if 'user' not in session:
         return jsonify({'error': 'Not authenticated'}), 401
-    
+
     user_id = session['user']['id']
     data = load_user_sync_data(user_id)
-    data['streak'] = compute_streak(data.get('readingLog', []))
-    data['bibleYearProgress'] = compute_bible_year_progress(data.get('bibleYear', {}))
-    # Resolve reading-time minutes across devices (sum of per-device contributions)
-    data['dailyActivity'] = effective_daily_activity(data)
-
-    return jsonify(data)
+    # Cheap "has anything changed?" check used by the 1-minute background poll
+    if request.args.get('rev_only'):
+        return jsonify({'server_id': data.get('server_id'), 'rev': data.get('rev', 0)})
+    return jsonify(_sync_response(data, request.args.get('today', '')))
 
 @bp.route('/api/log-reading', methods=['POST'])
+@locked_user_route
 def log_reading():
     """Record that the user read a chapter today, for streak tracking.
     Lightweight and automatic (called on chapter load) — separate from
@@ -120,8 +158,16 @@ def log_reading():
         return jsonify({'authenticated': False}), 401
     
     user_id = session['user']['id']
+    # Use the DEVICE's calendar day (server time is UTC and is a day off for
+    # users near midnight), falling back to server time for old clients.
+    body = request.get_json(silent=True) or {}
     today_str = dt.date.today().isoformat()
-    
+    client_day = str(body.get('date') or '')[:10]
+    try:
+        today_str = dt.date.fromisoformat(client_day).isoformat()
+    except ValueError:
+        pass
+
     data = load_user_sync_data(user_id)
     reading_log = set(data.get('readingLog', []))
     reading_log.add(today_str)
@@ -130,7 +176,7 @@ def log_reading():
     if not save_user_sync_data(user_id, data):
         return jsonify({'error': 'Failed to save reading log'}), 500
     
-    streak = compute_streak(data['readingLog'])
+    streak = compute_streak(data['readingLog'], today=today_str)
     return jsonify({'success': True, 'streak': streak})
 
 @bp.route('/api/bible-year/plan', methods=['GET'])
@@ -149,6 +195,7 @@ def bible_year_progress():
     return jsonify({'authenticated': True, 'progress': progress})
 
 @bp.route('/api/bible-year/start', methods=['POST'])
+@locked_user_route
 def bible_year_start():
     """Begin (or restart) the Bible-in-a-Year plan from today, clearing any prior progress."""
     if 'user' not in session:
@@ -165,6 +212,7 @@ def bible_year_start():
     return jsonify({'success': True, 'progress': progress})
 
 @bp.route('/api/bible-year/mark', methods=['POST'])
+@locked_user_route
 def bible_year_mark():
     """Mark a plan day as read (or unread). Body: {"day": 1, "completed": true}"""
     if 'user' not in session:
@@ -368,6 +416,7 @@ def continue_reading_page():
     return render_template('continue-reading.html', user=user, current_year=dt.datetime.now().year)
 
 @bp.route('/api/clear-progress', methods=['POST'])
+@locked_user_route
 def api_clear_progress():
     """Clear reading history. Local copy is cleared client-side; this wipes the server copy."""
     if 'user' not in session:

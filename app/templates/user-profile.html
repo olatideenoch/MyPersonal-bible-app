@@ -722,6 +722,49 @@
         .theme-preview-classic .tp-dark  { background: #1a0f00; } .theme-preview-classic .tp-dark i  { background: #e8b86a; }
         .theme-preview-mono .tp-light { background: #fafafa; } .theme-preview-mono .tp-light i { background: #2e2e2e; }
         .theme-preview-mono .tp-dark  { background: #121212; } .theme-preview-mono .tp-dark i  { background: #d9d9d9; }
+
+        /* ---------- My Saved Verses (highlights / bookmarks / notes) ---------- */
+        .saved-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+        .saved-tab {
+            background: var(--bg-tertiary); color: var(--text-primary);
+            border: 1px solid var(--border-color); border-radius: 999px;
+            padding: 8px 16px; font-family: inherit; font-size: 0.95rem; cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+        }
+        .saved-tab:hover { border-color: var(--accent-text); }
+        .saved-tab.active { background: var(--accent-secondary); color: var(--accent-contrast); border-color: var(--accent-secondary); }
+        .saved-tab i { margin-right: 6px; }
+        .saved-count { display: inline-block; min-width: 22px; padding: 0 7px; margin-left: 6px; border-radius: 999px; font-size: 0.8rem; text-align: center; background: rgba(128,128,128,0.22); }
+        .saved-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+        .saved-tools .form-control { max-width: 320px; }
+        .saved-colors { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .saved-color {
+            width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent;
+            cursor: pointer; padding: 0; background: var(--bg-tertiary); font-size: 0.7rem; color: var(--text-primary);
+        }
+        .saved-color.active { border-color: var(--text-primary); box-shadow: 0 0 0 2px var(--card-bg) inset; }
+        .saved-color.all { width: auto; border-radius: 999px; padding: 0 10px; border-color: var(--border-color); font-family: inherit; }
+        .saved-color.all.active { background: var(--accent-secondary); color: var(--accent-contrast); }
+        .saved-group { margin: 18px 0 8px; font-family: 'Lora', serif; font-weight: 600; color: var(--text-secondary); font-size: 1.02rem; border-bottom: 1px solid var(--border-color); padding-bottom: 4px; }
+        .saved-item {
+            display: block; text-decoration: none; color: inherit;
+            border: 1px solid var(--border-color); border-left: 5px solid var(--accent-text);
+            border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: var(--bg-secondary, var(--card-bg));
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .saved-item:hover { transform: translateY(-1px); box-shadow: var(--card-shadow); color: inherit; }
+        .saved-item.c-yellow { border-left-color: #ffd54f; } .saved-item.c-green { border-left-color: #81c784; }
+        .saved-item.c-blue { border-left-color: #64b5f6; } .saved-item.c-pink { border-left-color: #f48fb1; }
+        .saved-item.c-purple { border-left-color: #ba68c8; }
+        .saved-ref { font-weight: 700; color: var(--text-primary); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .saved-ref small { font-weight: 400; color: var(--text-muted); margin-left: auto; }
+        .saved-label { font-size: 0.75rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--bg-tertiary); color: var(--text-secondary); text-transform: capitalize; }
+        .saved-verse-text { margin-top: 6px; color: var(--text-secondary); font-style: italic; }
+        .saved-verse-text.pending { color: var(--text-muted); }
+        .saved-note { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg-tertiary); color: var(--text-primary); white-space: pre-wrap; word-break: break-word; font-style: normal; }
+        .saved-note-title { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 4px; }
+        .saved-empty { text-align: center; color: var(--text-muted); padding: 26px 10px; }
+        .saved-empty i { display: block; font-size: 1.8rem; color: var(--accent-text); margin-bottom: 8px; }
 </style>
     <!-- Optional pure black & white palette (activated via <html data-palette="mono">) -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-mono.css') }}">
@@ -998,6 +1041,29 @@
                 </div>
             </div>
 
+            <!-- My saved verses: highlights, bookmarks, notes -->
+            <div class="dash-card" id="pfSavedCard">
+                <h3><i class="fas fa-bookmark"></i>My Saved Verses</h3>
+                <p class="text-muted small">Every verse you have highlighted, bookmarked or written a note on &mdash; tap one to open it in the Bible.</p>
+                <div class="saved-tabs" role="tablist">
+                    <button type="button" class="saved-tab active" role="tab" data-saved-tab="highlights"><i class="fas fa-highlighter"></i>Highlights<span class="saved-count" id="savedCountHighlights">0</span></button>
+                    <button type="button" class="saved-tab" role="tab" data-saved-tab="bookmarks"><i class="fas fa-bookmark"></i>Bookmarks<span class="saved-count" id="savedCountBookmarks">0</span></button>
+                    <button type="button" class="saved-tab" role="tab" data-saved-tab="notes"><i class="fas fa-pen-to-square"></i>Notes<span class="saved-count" id="savedCountNotes">0</span></button>
+                </div>
+                <div class="saved-tools">
+                    <input type="search" class="form-control" id="savedSearch" placeholder="Search verses or notes..." aria-label="Search saved verses">
+                    <div class="saved-colors" id="savedColors">
+                        <button type="button" class="saved-color all active" data-color="">All colours</button>
+                        <button type="button" class="saved-color" data-color="yellow" title="Yellow" style="background:#ffd54f"></button>
+                        <button type="button" class="saved-color" data-color="green" title="Green" style="background:#81c784"></button>
+                        <button type="button" class="saved-color" data-color="blue" title="Blue" style="background:#64b5f6"></button>
+                        <button type="button" class="saved-color" data-color="pink" title="Pink" style="background:#f48fb1"></button>
+                        <button type="button" class="saved-color" data-color="purple" title="Purple" style="background:#ba68c8"></button>
+                    </div>
+                </div>
+                <div id="savedList" aria-live="polite"></div>
+            </div>
+
             <!-- Appearance: colour theme -->
             <div class="dash-card" id="pfAppearanceCard">
                 <h3><i class="fas fa-palette"></i>Appearance</h3>
@@ -1150,41 +1216,10 @@
         }
 
         async function syncNow() {
-            if (!USER_AUTHENTICATED) {
-                showSyncToast('Please sign in to sync your data', 'warning');
-                return;
-            }
-            showSyncToast('Syncing your data...');
-            try {
-                const ld = {
-                    bookmarks: JSON.parse(localStorage.getItem('bibleBookmarks') || '[]'),
-                    highlights: JSON.parse(localStorage.getItem('bibleHighlights') || '{}'),
-                    progress: getAllReadingProgress(),
-                    font_size: localStorage.getItem('bibleFontSize'),
-                    theme: localStorage.getItem('bibleAppTheme'),
-                    palette: localStorage.getItem('bibleAppPalette')
-                };
-                const r = await fetch('/api/sync', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(ld)
-                });
-                if (r.ok) {
-                    const sr = await fetch('/api/sync');
-                    const sd = await sr.json();
-                    if (sd.bookmarks) localStorage.setItem('bibleBookmarks', JSON.stringify(sd.bookmarks));
-                    if (sd.highlights) localStorage.setItem('bibleHighlights', JSON.stringify(sd.highlights));
-                    if (sd.font_size) localStorage.setItem('bibleFontSize', sd.font_size);
-                    if (sd.theme) localStorage.setItem('bibleAppTheme', sd.theme);
-                    if (sd.palette) { localStorage.setItem('bibleAppPalette', sd.palette); if (window.MPBPalette) MPBPalette.apply(sd.palette); }
-                    showSyncToast('Sync completed!', 'success');
-                    if (window.pfLoadAnalytics) window.pfLoadAnalytics();
-                } else {
-                    showSyncToast('Sync failed.', 'danger');
-                }
-            } catch (e) {
-                showSyncToast('Sync failed.', 'danger');
-            }
+            // One shared sync engine (app-common.js) handles every page identically.
+            const ok = (window.MPB && MPB.syncNow) ? await MPB.syncNow() : false;
+            if (ok && window.pfLoadAnalytics) window.pfLoadAnalytics();
+            return ok;
         }
 
         // ========== PROFILE ANALYTICS DASHBOARD ==========
@@ -1458,6 +1493,245 @@
                     ).join('');
             }
 
+            // ── My Saved Verses: highlights / bookmarks / notes ──
+            function initSavedVerses() {
+                const listEl = document.getElementById('savedList');
+                if (!listEl) return;
+                const searchEl = document.getElementById('savedSearch');
+                const colorsEl = document.getElementById('savedColors');
+                let tab = 'highlights';
+                let colorFilter = '';
+                let data = { highlights: {}, colors: {}, labels: {}, bookmarks: [], notes: [] };
+                let bookOrder = [];               // [{name, slug}] in Bible order
+                const chapterCache = {};          // "slug|chapter" -> Promise<{verse: text}>
+                const version = localStorage.getItem('biblePreferredVersion') || 'en-kjv';
+
+                function esc(v) {
+                    const d = document.createElement('div');
+                    d.textContent = v == null ? '' : String(v);
+                    return d.innerHTML;
+                }
+                function readJSON(key, fallback) {
+                    try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
+                    catch (e) { return fallback; }
+                }
+
+                // ---- gather data: this device + (when signed in) the account copy ----
+                function fromLocal() {
+                    return {
+                        highlights: readJSON('bibleHighlights', {}),
+                        colors: readJSON('bibleHighlightColors', {}),
+                        labels: readJSON('bibleHighlightLabels', {}),
+                        bookmarks: readJSON('bibleBookmarks', []),
+                        notes: readJSON('bibleNotes', [])
+                    };
+                }
+                // The reader on this device is the source of truth (the sync merge only ever
+                // adds, so mixing in the account copy would resurrect things you removed).
+                // The account copy is used for a category only when this device has none yet,
+                // e.g. right after signing in on a new phone.
+                function mergeServer(local, server) {
+                    const out = JSON.parse(JSON.stringify(local));
+                    if (!Object.keys(out.highlights).length) {
+                        out.highlights = server.highlights || {};
+                        out.colors = server.highlightColors || {};
+                        out.labels = server.highlightLabels || {};
+                    }
+                    if (!out.bookmarks.length) out.bookmarks = server.bookmarks || [];
+                    if (!out.notes.length) out.notes = server.notes || [];
+                    return out;
+                }
+                async function loadData() {
+                    data = fromLocal();
+                    render();
+                    if (typeof USER_AUTHENTICATED !== 'undefined' && USER_AUTHENTICATED) {
+                        try {
+                            const res = await fetch('/api/sync');
+                            if (res.ok) { data = mergeServer(data, await res.json()); render(); }
+                        } catch (e) { /* offline: local copy is fine */ }
+                    }
+                }
+
+                // ---- books / references ----
+                function slugFor(bookName) {
+                    const hit = bookOrder.find(function (b) { return b.name.toLowerCase() === String(bookName).toLowerCase(); });
+                    return hit ? hit.slug : String(bookName).toLowerCase().replace(/\s+/g, '-');
+                }
+                function bookIndex(bookName) {
+                    const i = bookOrder.findIndex(function (b) { return b.name.toLowerCase() === String(bookName).toLowerCase(); });
+                    return i < 0 ? 999 : i;
+                }
+                function parseRef(ref) {
+                    const m = String(ref || '').match(/^(.+?)\s+(\d+):(\d+)(?:\s*[-–]\s*(\d+))?/);
+                    if (!m) return null;
+                    return { book: m[1].trim(), chapter: +m[2], verse: +m[3], end: m[4] ? +m[4] : +m[3] };
+                }
+                function link(book, chapter, verse) {
+                    return '/books/' + encodeURIComponent(slugFor(book)) + '?chapter=' + chapter + '&verse=' + verse;
+                }
+
+                // ---- verse text (fetched lazily, once per chapter) ----
+                function getChapter(book, chapter) {
+                    const key = slugFor(book) + '|' + chapter;
+                    if (!chapterCache[key]) {
+                        chapterCache[key] = fetch('/api/chapter/' + encodeURIComponent(slugFor(book)) + '/' + chapter + '?version=' + encodeURIComponent(version))
+                            .then(function (r) { return r.ok ? r.json() : null; })
+                            .then(function (j) {
+                                const map = {};
+                                ((j && j.verses) || []).forEach(function (v) { map[String(v.verse)] = v.text; });
+                                return map;
+                            })
+                            .catch(function () { return {}; });
+                    }
+                    return chapterCache[key];
+                }
+                async function hydrate() {
+                    const pending = Array.from(listEl.querySelectorAll('.saved-verse-text[data-book]'));
+                    // group by chapter so each chapter is fetched once; at most 4 at a time
+                    const queue = pending.slice();
+                    async function worker() {
+                        while (queue.length) {
+                            const el = queue.shift();
+                            if (!el.isConnected) continue;
+                            const map = await getChapter(el.dataset.book, el.dataset.chapter);
+                            const from = +el.dataset.verse, to = +el.dataset.end || from;
+                            const parts = [];
+                            for (let v = from; v <= to; v++) if (map[String(v)]) parts.push(map[String(v)].trim());
+                            if (parts.length && el.isConnected) {
+                                el.textContent = '\u201C' + parts.join(' ') + '\u201D';
+                                el.classList.remove('pending');
+                            } else if (el.isConnected && el.classList.contains('pending')) {
+                                el.textContent = el.dataset.fallback ? '\u201C' + el.dataset.fallback + '\u201D' : '';
+                                el.classList.remove('pending');
+                            }
+                        }
+                    }
+                    await Promise.all([worker(), worker(), worker(), worker()]);
+                }
+
+                // ---- build item lists ----
+                function highlightItems() {
+                    const items = [];
+                    Object.keys(data.highlights).forEach(function (key) {
+                        const cut = key.lastIndexOf('_');
+                        if (cut < 1) return;
+                        const book = key.slice(0, cut), chapter = parseInt(key.slice(cut + 1), 10);
+                        (data.highlights[key] || []).forEach(function (verse) {
+                            const color = ((data.colors[key] || {})[String(verse)]) || 'yellow';
+                            const lab = (data.labels[key] || {})[String(verse)] || {};
+                            items.push({ book: book, chapter: chapter, verse: +verse, color: color, label: lab.label || '', fallback: lab.text || '' });
+                        });
+                    });
+                    items.sort(function (a, b) { return bookIndex(a.book) - bookIndex(b.book) || a.chapter - b.chapter || a.verse - b.verse; });
+                    return items;
+                }
+                function bookmarkItems() {
+                    return data.bookmarks.map(function (b) {
+                        const p = parseRef(b.reference) || { book: b.book || '', chapter: +b.chapter || 0, verse: +b.verse || 1, end: +b.verse || 1 };
+                        return Object.assign({ ref: b.reference, fallback: b.text || '', when: b.timestamp || '' }, p);
+                    }).sort(function (a, b) { return new Date(b.when) - new Date(a.when); });
+                }
+                function noteItems() {
+                    return data.notes.map(function (n) {
+                        const p = parseRef(n.reference);
+                        return Object.assign({ ref: n.reference, note: n.text || '', when: n.updated_at || n.created_at || '' },
+                            p || { book: '', chapter: 0, verse: 1, end: 1 });
+                    }).sort(function (a, b) { return new Date(b.when) - new Date(a.when); });
+                }
+
+                function verseTextHtml(it) {
+                    if (!it.book || !it.chapter) return it.fallback ? '<div class="saved-verse-text">\u201C' + esc(it.fallback) + '\u201D</div>' : '';
+                    return '<div class="saved-verse-text pending" data-book="' + esc(it.book) + '" data-chapter="' + it.chapter +
+                        '" data-verse="' + it.verse + '" data-end="' + (it.end || it.verse) + '" data-fallback="' + esc(it.fallback || '') + '">' +
+                        (it.fallback ? '\u201C' + esc(it.fallback) + '\u201D' : 'Loading verse\u2026') + '</div>';
+                }
+                function matches(q, parts) {
+                    return !q || parts.join(' ').toLowerCase().indexOf(q) > -1;
+                }
+                function empty(icon, msg) {
+                    return '<div class="saved-empty"><i class="fas ' + icon + '"></i>' + msg + '</div>';
+                }
+
+                function render() {
+                    const q = (searchEl && searchEl.value || '').trim().toLowerCase();
+                    const hl = highlightItems(), bm = bookmarkItems(), nt = noteItems();
+                    document.getElementById('savedCountHighlights').textContent = hl.length;
+                    document.getElementById('savedCountBookmarks').textContent = bm.length;
+                    document.getElementById('savedCountNotes').textContent = nt.length;
+                    colorsEl.style.display = tab === 'highlights' ? '' : 'none';
+                    let html = '';
+
+                    if (tab === 'highlights') {
+                        const rows = hl.filter(function (i) {
+                            return (!colorFilter || i.color === colorFilter) &&
+                                matches(q, [i.book + ' ' + i.chapter + ':' + i.verse, i.label, i.fallback]);
+                        });
+                        if (!rows.length) {
+                            html = hl.length ? empty('fa-magnifying-glass', 'No highlights match.')
+                                : empty('fa-highlighter', 'No highlights yet. Tap a verse while reading to highlight it.');
+                        }
+                        let lastGroup = '';
+                        rows.forEach(function (i) {
+                            const group = i.book + ' ' + i.chapter;
+                            if (group !== lastGroup) { html += '<div class="saved-group">' + esc(group) + '</div>'; lastGroup = group; }
+                            html += '<a class="saved-item c-' + esc(i.color) + '" href="' + link(i.book, i.chapter, i.verse) + '">' +
+                                '<div class="saved-ref">' + esc(i.book + ' ' + i.chapter + ':' + i.verse) +
+                                (i.label ? '<span class="saved-label">' + esc(i.label) + '</span>' : '') + '</div>' +
+                                verseTextHtml(i) + '</a>';
+                        });
+                    } else if (tab === 'bookmarks') {
+                        const rows = bm.filter(function (i) { return matches(q, [i.ref, i.fallback]); });
+                        if (!rows.length) {
+                            html = bm.length ? empty('fa-magnifying-glass', 'No bookmarks match.')
+                                : empty('fa-bookmark', 'No bookmarks yet. Tap the bookmark icon on any verse to save it.');
+                        }
+                        rows.forEach(function (i) {
+                            html += '<a class="saved-item" href="' + link(i.book, i.chapter, i.verse) + '">' +
+                                '<div class="saved-ref">' + esc(i.ref) + (i.when ? '<small>' + esc(String(i.when).slice(0, 10)) + '</small>' : '') + '</div>' +
+                                verseTextHtml(i) + '</a>';
+                        });
+                    } else {
+                        const rows = nt.filter(function (i) { return matches(q, [i.ref, i.note]); });
+                        if (!rows.length) {
+                            html = nt.length ? empty('fa-magnifying-glass', 'No notes match.')
+                                : empty('fa-pen-to-square', 'No notes yet. Tap the pen icon on any verse to write your thoughts.');
+                        }
+                        rows.forEach(function (i) {
+                            html += '<a class="saved-item" href="' + link(i.book, i.chapter, i.verse) + '">' +
+                                '<div class="saved-ref">' + esc(i.ref) + (i.when ? '<small>' + esc(String(i.when).slice(0, 10)) + '</small>' : '') + '</div>' +
+                                verseTextHtml(i) +
+                                '<div class="saved-note"><span class="saved-note-title"><i class="fas fa-pen me-1"></i>My note</span>' + esc(i.note) + '</div></a>';
+                        });
+                    }
+                    listEl.innerHTML = html;
+                    hydrate();
+                }
+
+                document.querySelectorAll('[data-saved-tab]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        tab = btn.getAttribute('data-saved-tab');
+                        document.querySelectorAll('[data-saved-tab]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+                        render();
+                    });
+                });
+                colorsEl.querySelectorAll('.saved-color').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        colorFilter = btn.getAttribute('data-color') || '';
+                        colorsEl.querySelectorAll('.saved-color').forEach(function (b) { b.classList.toggle('active', b === btn); });
+                        render();
+                    });
+                });
+                if (searchEl) searchEl.addEventListener('input', render);
+                window.addEventListener('storage', function () { data = fromLocal(); render(); });
+
+                // book order first (for sorting + slugs), then the data
+                fetch('/api/books').then(function (r) { return r.json(); })
+                    .then(function (j) { bookOrder = (j.books || []).map(function (b) { return { name: b.name, slug: b.slug }; }); })
+                    .catch(function () { /* fall back to simple slugs */ })
+                    .then(loadData);
+            }
+            initSavedVerses();
+
             // ── Colour theme (palette) picker ──
             function initPalettePicker() {
                 const options = document.querySelectorAll('[data-palette-option]');
@@ -1481,16 +1755,12 @@
                         MPBPalette.set(palette);
                         paint(palette);
                         if (window.pfRedrawCharts) window.pfRedrawCharts();
-                        // keep the choice on the account so it follows you to other devices
-                        try {
-                            const res = await fetch('/api/sync', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ palette: palette })
-                            });
-                            setStatus(res.ok ? 'Theme saved to your account.' : 'Theme saved on this device.');
-                        } catch (e) {
-                            setStatus('Theme saved on this device (offline).');
+                        // the shared sync engine keeps the choice on the account so it follows you to other devices
+                        if (typeof USER_AUTHENTICATED !== 'undefined' && USER_AUTHENTICATED && window.MPB && MPB.scheduleSync) {
+                            MPB.scheduleSync(300);
+                            setStatus('Theme saved to your account.');
+                        } else {
+                            setStatus('Theme saved on this device.');
                         }
                     });
                 });
@@ -1531,20 +1801,12 @@
                 saveBtn.addEventListener('click', async function () {
                     const pref = select.value;
                     localStorage.setItem('biblePreferredVersion', pref);
-                    // sync to the account when signed in (falls back to KJV anywhere it can't load)
-                    try {
-                        const res = await fetch('/api/sync', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ preferred_version: pref })
-                        });
-                        if (res.ok || res.status === 401) {
-                            setStatus('Preference saved! It applies from your next chapter load.', true);
-                        } else {
-                            setStatus('Saved on this device. Sign in to keep it across devices.', true);
-                        }
-                    } catch (e) {
-                        setStatus('Saved on this device (offline).', true);
+                    // the shared sync engine uploads the choice when signed in
+                    if (typeof USER_AUTHENTICATED !== 'undefined' && USER_AUTHENTICATED && window.MPB && MPB.scheduleSync) {
+                        MPB.scheduleSync(300);
+                        setStatus('Preference saved! It applies from your next chapter load.', true);
+                    } else {
+                        setStatus('Saved on this device. Sign in to keep it across devices.', true);
                     }
                 });
             }

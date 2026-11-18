@@ -7,7 +7,7 @@ import pandas as pd
 from app.bible.plans import BIBLE_YEAR_TOTAL_DAYS, READING_PLANS_BY_ID
 
 
-def compute_streak(reading_log: list) -> dict:
+def compute_streak(reading_log: list, today=None) -> dict:
     """Given a list of ISO date strings ('YYYY-MM-DD') the user read on,
     compute their current streak, longest streak, and last-read date."""
     if not reading_log:
@@ -18,7 +18,13 @@ def compute_streak(reading_log: list) -> dict:
     except ValueError:
         return {"current_streak": 0, "longest_streak": 0, "last_read": None, "total_days_read": 0}
     
-    today = dt.date.today()
+    if isinstance(today, str) and today:
+        try:
+            today = dt.date.fromisoformat(today[:10])
+        except ValueError:
+            today = None
+    if not isinstance(today, dt.date):
+        today = dt.date.today()
     longest_streak = 1
     run = 1
     for i in range(1, len(dates)):
@@ -214,6 +220,7 @@ def compute_profile_analytics(data: dict, today=None) -> dict:
     # columns x 7 days). The last entry is today, exposed as result['today'].
     daily_activity_data = data.get('dailyActivity', {}) or {}
     contrib_data = data.get('dailyActivityContrib', {}) or {}
+    chapter_contrib_data = data.get('dailyChaptersContrib', {}) or {}
     progress_data = data.get('progress', {}) or {}
 
     # The client may send its local date so day boundaries match the user's
@@ -247,7 +254,9 @@ def compute_profile_analytics(data: dict, today=None) -> dict:
         day = today - dt.timedelta(days=offset)
         day_key = day.isoformat()
         entry = daily_activity_data.get(day_key, {}) or {}
-        chapters = max(int(entry.get('chapters', 0) or 0), progress_by_day.get(day_key, 0))
+        ch_devs = chapter_contrib_data.get(day_key, {}) or {}
+        counted = int(sum(float(v or 0) for v in ch_devs.values())) if ch_devs else int(entry.get('chapters', 0) or 0)
+        chapters = max(counted, progress_by_day.get(day_key, 0))
         minutes = _day_minutes(day_key, entry.get('minutes', 0))
         daily_activity.append({
             'date': day_key,

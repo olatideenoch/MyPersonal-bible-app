@@ -242,14 +242,8 @@
                 try { return JSON.parse(localStorage.getItem(MEM_KEY) || '{}'); } catch (e) { return {}; }
             }
             function saveMemoryState(state) {
+                // Saved locally; the shared sync engine uploads the change automatically
                 localStorage.setItem(MEM_KEY, JSON.stringify(state));
-                if (AUTHENTICATED) {
-                    fetch('/api/sync', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ memoryState: state })
-                    }).catch(function () {});
-                }
             }
 
             function getCards() {
@@ -436,15 +430,8 @@
 
             // Pull server memoryState + labels for signed-in users
             async function loadServerData() {
-                if (!AUTHENTICATED) return;
-                try {
-                    const res = await fetch('/api/sync');
-                    if (res.ok) {
-                        const data = await res.json();
-                        if (data.highlightLabels) localStorage.setItem(LABELS_KEY, JSON.stringify(data.highlightLabels));
-                        if (data.memoryState) localStorage.setItem(MEM_KEY, JSON.stringify(data.memoryState));
-                    }
-                } catch (e) { /* offline */ }
+                if (!AUTHENTICATED || !(window.MPB && MPB.syncNow)) return;
+                try { await MPB.syncNow({ silent: true }); } catch (e) { /* offline */ }
             }
 
             loadServerData().then(render);

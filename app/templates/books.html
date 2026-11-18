@@ -2286,7 +2286,7 @@
             let streak;
             if (USER_AUTHENTICATED) {
                 try {
-                    const res = await fetch('/api/log-reading', { method: 'POST' });
+                    const res = await fetch('/api/log-reading', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: (window.MPB && MPB.getLocalDateKey) ? MPB.getLocalDateKey() : '' }) });
                     if (res.status === 401) {
                         streak = addTodayToLocalLog();
                     } else {
@@ -2387,96 +2387,8 @@
         }
         
         async function syncNow() {
-            if (!USER_AUTHENTICATED) {
-                showSyncToast('Please sign in to sync your data', 'warning');
-                return;
-            }
-            
-            showSyncToast('Syncing your data...');
-            
-            try {
-                const localData = {
-                    bookmarks: JSON.parse(localStorage.getItem('bibleBookmarks') || '[]'),
-                    highlights: JSON.parse(localStorage.getItem('bibleHighlights') || '{}'),
-                    highlightColors: JSON.parse(localStorage.getItem('bibleHighlightColors') || '{}'),
-                    highlightLabels: JSON.parse(localStorage.getItem('bibleHighlightLabels') || '{}'),
-                    memoryState: JSON.parse(localStorage.getItem('bibleMemoryState') || '{}'),
-                    notes: JSON.parse(localStorage.getItem('bibleNotes') || '[]'),
-                    progress: getAllReadingProgress(),
-                    readingLog: JSON.parse(localStorage.getItem(STREAK_LOG_KEY) || '[]'),
-                    dailyActivity: JSON.parse(localStorage.getItem('bibleDailyActivity') || '{}'),
-                    preferred_version: localStorage.getItem('biblePreferredVersion'),
-                    font_size: localStorage.getItem('bibleFontSize'),
-                    theme: localStorage.getItem('bibleAppTheme'),
-                    palette: localStorage.getItem('bibleAppPalette')
-                };
-                // Include this device's reading-time contribution so minutes
-                // from every device add up on the server (never overwrite).
-                if (window.MPB && MPB.getDailySyncPayload) {
-                    Object.assign(localData, MPB.getDailySyncPayload());
-                }
-                
-                const response = await fetch('/api/sync', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(localData)
-                });
-                
-                if (response.ok) {
-                    if (window.MPB && MPB.markDailyPosted) MPB.markDailyPosted();
-                    const syncResponse = await fetch('/api/sync');
-                    const serverData = await syncResponse.json();
-                    
-                    if (serverData.bookmarks) {
-                        localStorage.setItem('bibleBookmarks', JSON.stringify(serverData.bookmarks));
-                        if (typeof updateBookmarksList === 'function') {
-                            bookmarks = serverData.bookmarks;
-                            updateBookmarksList();
-                            updateBookmarkCount();
-                            updateBookmarkButtons();
-                        }
-                    }
-                    if (serverData.highlights) {
-                        localStorage.setItem('bibleHighlights', JSON.stringify(serverData.highlights));
-                    }
-                    if (serverData.highlightColors) {
-                        localStorage.setItem('bibleHighlightColors', JSON.stringify(serverData.highlightColors));
-                    }
-                    if (serverData.highlightLabels) {
-                        localStorage.setItem('bibleHighlightLabels', JSON.stringify(serverData.highlightLabels));
-                    }
-                    if (serverData.memoryState) {
-                        localStorage.setItem('bibleMemoryState', JSON.stringify(serverData.memoryState));
-                    }
-                    if (serverData.notes) {
-                        localStorage.setItem('bibleNotes', JSON.stringify(serverData.notes));
-                    }
-                    if (serverData.readingLog) {
-                        localStorage.setItem(STREAK_LOG_KEY, JSON.stringify(serverData.readingLog));
-                        renderStreakBadge(computeStreakFromLog(serverData.readingLog));
-                    }
-                    if (serverData.font_size) {
-                        localStorage.setItem('bibleFontSize', serverData.font_size);
-                    }
-                    if (serverData.theme) {
-                        localStorage.setItem('bibleAppTheme', serverData.theme);
-                    }
-                    if (serverData.palette) {
-                        localStorage.setItem('bibleAppPalette', serverData.palette);
-                        if (window.MPBPalette) MPBPalette.apply(serverData.palette);
-                    }
-                    if (serverData.dailyActivity && window.MPB && MPB.applyServerDailyActivity) {
-                        MPB.applyServerDailyActivity(serverData.dailyActivity);
-                    }
-                    
-                    showSyncToast('Sync completed successfully!', 'success');
-                } else {
-                    showSyncToast('Sync failed. Please try again.', 'danger');
-                }
-            } catch (error) {
-                console.error('Sync error:', error);
-                showSyncToast('Sync failed. Please try again.', 'danger');
-            }
+            // One shared sync engine (app-common.js) handles every page identically.
+            return (window.MPB && MPB.syncNow) ? MPB.syncNow() : false;
         }
 
         (function() {
@@ -3812,14 +3724,7 @@
 
             updateReadingProgress();
             
-            // Auto-sync if authenticated
-            if (USER_AUTHENTICATED) {
-                window.addEventListener('load', () => {
-                    setTimeout(() => {
-                        syncNow();
-                    }, 2000);
-                });
-            }
+            // Syncing is automatic (shared engine in app-common.js)
         })();
     </script>
 </body>

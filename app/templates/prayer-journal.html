@@ -192,22 +192,8 @@
             }
 
             async function loadServerPrayers() {
-                if (!AUTHENTICATED) return;
-                try {
-                    const res = await fetch('/api/sync');
-                    if (res.ok) {
-                        const data = await res.json();
-                        if (data.prayers) {
-                            const merged = mergePrayers(getPrayers(), data.prayers);
-                            savePrayers(merged);
-                            await fetch('/api/sync', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ prayers: merged })
-                            });
-                        }
-                    }
-                } catch (e) { /* offline */ }
+                if (!AUTHENTICATED || !(window.MPB && MPB.syncNow)) return;
+                try { await MPB.syncNow({ silent: true }); } catch (e) { /* offline */ }
             }
 
             function render() {
@@ -263,14 +249,8 @@
             }
 
             function persist(list) {
+                // Saved locally; the shared sync engine uploads the change automatically
                 savePrayers(list);
-                if (AUTHENTICATED) {
-                    fetch('/api/sync', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ prayers: list })
-                    }).catch(function () {});
-                }
             }
 
             function addPrayer(text) {

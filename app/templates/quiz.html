@@ -319,33 +319,51 @@
                 document.getElementById('scoreMessage').textContent = msg;
                 showScreen('quizResult');
 
-                // Submit score (saves for signed-in users)
-                fetch('/api/quiz/submit', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ score: score, total: total, category: selectedCategory || 'Mixed' })
-                }).then(function () {
-                    if ({{ 'true' if user else 'false' }}) loadStats();
-                }).catch(function () {});
+                // Save the result on this device; the shared sync engine uploads it
+                // and adds up attempts from every device you use.
+                recordAttempt(score, total, selectedCategory || 'Mixed');
+                if ({{ 'true' if user else 'false' }}) loadStats();
+            }
+
+            const QUIZ_KEY = 'bibleQuizStats';
+            function localQuizStats() {
+                try {
+                    const s = JSON.parse(localStorage.getItem(QUIZ_KEY) || 'null');
+                    if (s && typeof s === 'object') return s;
+                } catch (e) { /* fall through */ }
+                return { attempts: 0, total_correct: 0, total_answered: 0, best_percentage: 0, history: [] };
+            }
+            function recordAttempt(score, total, category) {
+                try {
+                    const st = localQuizStats();
+                    const pct = Math.round(score / total * 1000) / 10;
+                    st.attempts = (st.attempts || 0) + 1;
+                    st.total_correct = (st.total_correct || 0) + score;
+                    st.total_answered = (st.total_answered || 0) + total;
+                    st.best_percentage = Math.max(st.best_percentage || 0, pct);
+                    st.history = (st.history || []).concat([{
+                        id: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+                        date: (window.MPB && MPB.getLocalDateKey) ? MPB.getLocalDateKey() : new Date().toISOString().slice(0, 10),
+                        ts: new Date().toISOString(),
+                        score: score, total: total, percentage: pct, category: category
+                    }]).slice(-3000);
+                    localStorage.setItem(QUIZ_KEY, JSON.stringify(st));
+                } catch (e) { /* storage unavailable */ }
             }
 
             function loadStats() {
-                fetch('/api/quiz/stats')
-                    .then(function (res) { return res.json(); })
-                    .then(function (data) {
-                        if (!data.authenticated) return;
-                        const s = data.stats || {};
-                        document.getElementById('statAttempts').textContent = s.attempts || 0;
-                        document.getElementById('statBest').textContent = (s.best_percentage || 0) + '%';
-                        document.getElementById('statCorrect').textContent = s.total_correct || 0;
-                        const acc = s.total_answered ? Math.round(s.total_correct / s.total_answered * 100) : 0;
-                        document.getElementById('statAccuracy').textContent = acc + '%';
-                        const hist = (s.history || []).slice(-5).reverse();
-                        document.getElementById('quizHistory').innerHTML = hist.length ?
-                            'Recent: ' + hist.map(function (h) { return h.score + '/' + h.total + ' (' + h.category + ')'; }).join(' &bull; ') : '';
-                    })
-                    .catch(function () {});
+                const s = localQuizStats();
+                document.getElementById('statAttempts').textContent = s.attempts || 0;
+                document.getElementById('statBest').textContent = (s.best_percentage || 0) + '%';
+                document.getElementById('statCorrect').textContent = s.total_correct || 0;
+                const acc = s.total_answered ? Math.round(s.total_correct / s.total_answered * 100) : 0;
+                document.getElementById('statAccuracy').textContent = acc + '%';
+                const hist = (s.history || []).slice(-5).reverse();
+                document.getElementById('quizHistory').innerHTML = hist.length ?
+                    'Recent: ' + hist.map(function (h) { return h.score + '/' + h.total + ' (' + h.category + ')'; }).join(' &bull; ') : '';
             }
+            // totals from your other devices arrive after a sync
+            window.addEventListener('mpb:synced', function () { if ({{ 'true' if user else 'false' }}) loadStats(); });
 
             document.getElementById('startQuizBtn').addEventListener('click', startQuiz);
             document.getElementById('retryBtn').addEventListener('click', startQuiz);

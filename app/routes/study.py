@@ -10,7 +10,7 @@ from app.bible.devotionals import DAILY_DEVOTIONALS
 from app.bible.plans import READING_PLANS, READING_PLANS_BY_ID, _group_chapters, _label_groups
 from app.bible.quiz import QUIZ_CATEGORIES, QUIZ_QUESTIONS
 from app.bible.topics import TOPICS_BY_SLUG, TOPIC_VERSES
-from app.services.storage import load_user_sync_data, save_user_sync_data
+from app.services.storage import load_user_sync_data, locked_user_route, save_user_sync_data
 
 bp = Blueprint('study', __name__)
 
@@ -55,6 +55,7 @@ def api_plan_detail(plan_id):
     })
 
 @bp.route('/api/plans/<plan_id>/start', methods=['POST'])
+@locked_user_route
 def api_plan_start(plan_id):
     """Begin (or restart) a plan from today."""
     plan = _resolve_plan_meta(plan_id)
@@ -73,6 +74,7 @@ def api_plan_start(plan_id):
     return jsonify({'success': True})
 
 @bp.route('/api/plans/<plan_id>/mark', methods=['POST'])
+@locked_user_route
 def api_plan_mark(plan_id):
     """Mark a plan day as read (or unread). Body: {"day": 1, "completed": true}"""
     plan = _resolve_plan_meta(plan_id)
@@ -185,6 +187,7 @@ def api_quiz():
     })
 
 @bp.route('/api/quiz/submit', methods=['POST'])
+@locked_user_route
 def api_quiz_submit():
     """Record a quiz result for signed-in users. Body: {"score": 8, "total": 10}"""
     body = request.get_json() or {}
@@ -205,8 +208,9 @@ def api_quiz_submit():
         stats['total_answered'] = (stats.get('total_answered', 0) or 0) + total
         stats['best_percentage'] = max(stats.get('best_percentage', 0) or 0, percentage)
         history = stats.get('history', []) or []
-        history.append({"date": dt.date.today().isoformat(), "score": score, "total": total, "percentage": percentage, "category": category})
-        stats['history'] = history[-100:]
+        history.append({"id": str(body.get('id') or secrets.token_hex(6)), "date": str(body.get('date') or dt.date.today().isoformat())[:10],
+                        "score": score, "total": total, "percentage": percentage, "category": category})
+        stats['history'] = history[-3000:]
         data['quizStats'] = stats
         save_user_sync_data(user_id, data)
 
@@ -257,6 +261,7 @@ def _resolve_plan_meta(plan_id):
     return None
 
 @bp.route('/api/plans/custom/build', methods=['POST'])
+@locked_user_route
 def api_custom_plan_build():
     """Build a custom plan from a selection of books.
     Body: {"title": "...", "books": ["Genesis", "John", ...],
@@ -349,6 +354,7 @@ def api_custom_plan_detail(plan_id):
     return jsonify(plan)
 
 @bp.route('/api/plans/custom/<plan_id>', methods=['DELETE'])
+@locked_user_route
 def api_custom_plan_delete(plan_id):
     if 'user' not in session:
         return jsonify({'authenticated': False}), 401

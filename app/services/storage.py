@@ -5,12 +5,20 @@ subscriptions. These functions are the single choke point every route uses,
 so swapping this module for a PostgreSQL-backed store later is a drop-in
 change (see DATA_STORAGE.md).
 """
+import contextlib
 import datetime as dt
+import functools
 import json
 import os
 import re
 import threading
+import uuid
 from pathlib import Path
+
+try:  # POSIX only (Render / Linux). Falls back to the in-process lock on Windows.
+    import fcntl
+except ImportError:  # pragma: no cover
+    fcntl = None
 
 from app.config import Config
 
@@ -20,6 +28,71 @@ def get_user_sync_file(user_id: str) -> Path:
     return Config.SYNC_DATA_DIR / f"{safe_id}.json"
 
 VALID_PALETTES = ("classic", "mono")
+
+# ---------------------------------------------------------------------------
+# Per-user locking
+#
+# Every change to a user's file is a read-modify-write. Two devices syncing at
+# the same moment (or a sync plus a "mark day as read" call) used to be able to
+# overwrite each other. user_lock() serialises them: a per-user thread lock
+# (one process) plus an flock on a side file (several gunicorn workers).
+# ---------------------------------------------------------------------------
+_LOCKS_GUARD = threading.Lock()
+_USER_LOCKS = {}
+_LOCK_STATE = threading.local()
+
+
+def _thread_lock_for(user_id: str):
+    with _LOCKS_GUARD:
+        lk = _USER_LOCKS.get(user_id)
+        if lk is None:
+            lk = _USER_LOCKS[user_id] = threading.RLock()
+        return lk
+
+
+@contextlib.contextmanager
+def user_lock(user_id: str):
+    """Exclusive access to one user's data file. Re-entrant."""
+    depth = getattr(_LOCK_STATE, "depth", None)
+    if depth is None:
+        depth = _LOCK_STATE.depth = {}
+    tl = _thread_lock_for(user_id)
+    tl.acquire()
+    fh = None
+    try:
+        if depth.get(user_id, 0) == 0 and fcntl is not None:
+            try:
+                lock_file = get_user_sync_file(user_id).with_suffix(".lock")
+                lock_file.parent.mkdir(parents=True, exist_ok=True)
+                fh = open(lock_file, "a")
+                fcntl.flock(fh, fcntl.LOCK_EX)
+            except Exception as e:  # never block a user because locking failed
+                print(f"Lock warning: {e}")
+                fh = None
+        depth[user_id] = depth.get(user_id, 0) + 1
+        yield
+    finally:
+        depth[user_id] = depth.get(user_id, 1) - 1
+        if fh is not None:
+            try:
+                fcntl.flock(fh, fcntl.LOCK_UN)
+                fh.close()
+            except Exception:
+                pass
+        tl.release()
+
+
+def locked_user_route(fn):
+    """Route decorator: hold the signed-in user's lock for the whole request."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        from flask import session  # local import keeps this module Flask-free for tests
+        user = session.get("user") if session else None
+        if not user or not user.get("id"):
+            return fn(*args, **kwargs)
+        with user_lock(user["id"]):
+            return fn(*args, **kwargs)
+    return wrapper
 
 
 def load_user_sync_data(user_id: str) -> dict:
@@ -50,15 +123,32 @@ def load_user_sync_data(user_id: str) -> dict:
         "dailyActivityContrib": {},
         "theme": None,
         "palette": None,
+        "dailyChaptersContrib": {},
+        "server_id": None,
+        "rev": 0,
         "last_sync": None
     }
 
 def save_user_sync_data(user_id: str, data: dict) -> bool:
+    """Write the user's file atomically (temp file + rename) so a crash or a
+    concurrent reader can never see half a file. Every save bumps `rev`, which
+    devices poll cheaply to learn that something changed. `server_id` is
+    created once per file: if the file is ever wiped and recreated, devices
+    notice the new id and re-upload their full local copy."""
     sync_file = get_user_sync_file(user_id)
     try:
+        sync_file.parent.mkdir(parents=True, exist_ok=True)
         data["last_sync"] = dt.datetime.now().isoformat()
-        with open(sync_file, 'w', encoding='utf-8') as f:
+        if not data.get("server_id"):
+            data["server_id"] = uuid.uuid4().hex
+        try:
+            data["rev"] = int(data.get("rev") or 0) + 1
+        except (TypeError, ValueError):
+            data["rev"] = 1
+        tmp = sync_file.with_suffix(f".json.{os.getpid()}.{threading.get_ident()}.tmp")
+        with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=2)
+        os.replace(tmp, sync_file)
         return True
     except Exception as e:
         print(f"Error saving sync data: {e}")
@@ -149,9 +239,9 @@ def merge_sync_data(local_data: dict, server_data: dict) -> dict:
     for ref in set(server_mem.keys()) | set(local_mem.keys()):
         s_v = server_mem.get(ref) or {}
         l_v = local_mem.get(ref) or {}
-        s_stamp = l_v.get("last") or ""
-        l_stamp = l_v.get("last") or ""
-        merged["memoryState"][ref] = l_v if l_stamp >= s_stamp else s_v
+        s_stamp = str(s_v.get("last") or "")
+        l_stamp = str(l_v.get("last") or "")
+        merged["memoryState"][ref] = (l_v or s_v) if l_stamp >= s_stamp else s_v
 
     # Merge custom reading plans (local definitions win; union of both)
     merged["customPlans"] = {}
@@ -197,20 +287,46 @@ def merge_sync_data(local_data: dict, server_data: dict) -> dict:
             prayer_map[pid] = p
     merged["prayers"] = sorted(prayer_map.values(), key=lambda p: p.get("created_at") or "")
 
-    # Merge quiz stats (keep the best of both copies; dedupe history by date+score)
+    # Merge quiz stats. Every attempt is a history entry (with a unique id for
+    # new ones). The totals are rebuilt from the UNION of both devices'
+    # histories, so a quiz taken on the phone and one taken on the laptop both
+    # count. `offset` keeps totals that old app versions recorded but whose
+    # history entries were trimmed away, so nothing is lost.
     def _merge_quiz_stats(s, l):
         s = s or {}
         l = l or {}
+
+        def _num(v):
+            try:
+                return float(v or 0)
+            except (TypeError, ValueError):
+                return 0.0
+
+        def _key(h):
+            return h.get("id") or f"{h.get('date', '')}_{h.get('score', '')}_{h.get('total', '')}_{h.get('category', '')}"
+
+        def _offsets(side):
+            hist = [h for h in (side.get("history") or []) if isinstance(h, dict)]
+            return (
+                max(0, int(_num(side.get("attempts"))) - len(hist)),
+                max(0, int(_num(side.get("total_correct"))) - int(sum(_num(h.get("score")) for h in hist))),
+                max(0, int(_num(side.get("total_answered"))) - int(sum(_num(h.get("total")) for h in hist))),
+            )
+
         history = {}
         for h in (s.get("history") or []) + (l.get("history") or []):
-            key = f"{h.get('date', '')}_{h.get('score', '')}_{h.get('total', '')}_{h.get('category', '')}"
-            history[key] = h
-        hist = sorted(history.values(), key=lambda h: h.get("date") or "")[-100:]
+            if isinstance(h, dict):
+                history[_key(h)] = h
+        hist = sorted(history.values(), key=lambda h: (h.get("date") or "", h.get("ts") or ""))[-3000:]
+        so, lo = _offsets(s), _offsets(l)
+        off = tuple(max(a_, b_) for a_, b_ in zip(so, lo))
+        best = max([_num(s.get("best_percentage")), _num(l.get("best_percentage"))] +
+                   [_num(h.get("percentage")) for h in hist])
         return {
-            "attempts": max(s.get("attempts", 0) or 0, l.get("attempts", 0) or 0),
-            "total_correct": max(s.get("total_correct", 0) or 0, l.get("total_correct", 0) or 0),
-            "total_answered": max(s.get("total_answered", 0) or 0, l.get("total_answered", 0) or 0),
-            "best_percentage": max(s.get("best_percentage", 0) or 0, l.get("best_percentage", 0) or 0),
+            "attempts": off[0] + len(hist),
+            "total_correct": off[1] + int(sum(_num(h.get("score")) for h in hist)),
+            "total_answered": off[2] + int(sum(_num(h.get("total")) for h in hist)),
+            "best_percentage": round(best, 1),
             "history": hist,
         }
 
@@ -256,13 +372,117 @@ def merge_sync_data(local_data: dict, server_data: dict) -> dict:
         k: v for k, v in merged["dailyActivityContrib"].items() if k >= cutoff_date
     }
 
+    # Same idea for chapters read: each device reports how many chapters IT
+    # counted for a day; the day's total is the sum, so chapters read on the
+    # phone and on the laptop add up instead of one hiding the other.
+    merged["dailyChaptersContrib"] = {}
+    server_ch = server_data.get("dailyChaptersContrib", {}) or {}
+    local_ch = local_data.get("dailyChaptersContrib", {}) or {}
+    for date_key in set(server_ch.keys()) | set(local_ch.keys()):
+        s_devs = server_ch.get(date_key, {}) or {}
+        l_devs = local_ch.get(date_key, {}) or {}
+        devs = {}
+        for dev in set(s_devs.keys()) | set(l_devs.keys()):
+            try:
+                devs[dev] = int(max(float(s_devs.get(dev, 0) or 0), float(l_devs.get(dev, 0) or 0)))
+            except (TypeError, ValueError):
+                devs[dev] = 0
+        merged["dailyChaptersContrib"][date_key] = devs
+    merged["dailyChaptersContrib"] = {
+        k: v for k, v in merged["dailyChaptersContrib"].items() if k >= cutoff_date
+    }
+
     merged["font_size"] = local_data.get("font_size") or server_data.get("font_size")
     merged["theme"] = local_data.get("theme") or server_data.get("theme")
     # Colour palette: "classic" (cream / dark brown) or "mono" (pure black & white).
     # Anything else is discarded so a bad client can't store junk.
     palette = local_data.get("palette") or server_data.get("palette")
     merged["palette"] = palette if palette in VALID_PALETTES else None
-    
+
+    # Never drop data the merge doesn't know about (server_id, rev, last_sync...)
+    for k, v in server_data.items():
+        merged.setdefault(k, v)
+
+    return merged
+
+
+def _item_key(chapter, verse):
+    return f"{chapter}|{verse}"
+
+
+def apply_sync_delta(server_data: dict, payload: dict) -> dict:
+    """Apply one device's v2 sync payload to the server copy.
+
+    payload["add"]  - items the device added or changed since its last sync
+                      (the whole local copy when payload["full"] is true)
+    payload["del"]  - items the device removed since its last sync
+    payload["daily"]- per-device reading time / chapter contributions
+
+    Only changes travel, so a device that has not seen another device's
+    deletion yet cannot bring the deleted item back. Returns the new server
+    copy (not yet saved).
+    """
+    add = dict(payload.get("add") or {})
+    daily = payload.get("daily") or {}
+    add["dailyActivityContrib"] = daily.get("dailyActivityContrib") or {}
+    add["dailyChaptersContrib"] = daily.get("dailyChaptersContrib") or {}
+    merged = merge_sync_data(add, server_data)
+
+    dele = payload.get("del") or {}
+
+    def _as_list(v):
+        return v if isinstance(v, list) else []
+
+    gone = set(str(x) for x in _as_list(dele.get("bookmarks")))
+    if gone:
+        merged["bookmarks"] = [b for b in merged.get("bookmarks", []) if str(b.get("reference", "")) not in gone]
+
+    gone = set(str(x) for x in _as_list(dele.get("notes")))
+    if gone:
+        merged["notes"] = [n for n in merged.get("notes", []) if str(n.get("id") or n.get("created_at")) not in gone]
+
+    gone = set(str(x) for x in _as_list(dele.get("prayers")))
+    if gone:
+        merged["prayers"] = [p for p in merged.get("prayers", []) if str(p.get("id") or p.get("created_at")) not in gone]
+
+    for cat in ("highlights",):
+        gone = set(str(x) for x in _as_list(dele.get(cat)))
+        if gone:
+            out = {}
+            for ch, verses in (merged.get(cat) or {}).items():
+                kept = [v for v in verses if _item_key(ch, v) not in gone]
+                if kept:
+                    out[ch] = kept
+            merged[cat] = out
+
+    for cat in ("highlightColors", "highlightLabels"):
+        gone = set(str(x) for x in _as_list(dele.get(cat)))
+        if gone:
+            out = {}
+            for ch, vmap in (merged.get(cat) or {}).items():
+                kept = {v: val for v, val in (vmap or {}).items() if _item_key(ch, v) not in gone}
+                if kept:
+                    out[ch] = kept
+            merged[cat] = out
+
+    for cat in ("memoryState", "customPlans", "progress"):
+        gone = set(str(x) for x in _as_list(dele.get(cat)))
+        if gone:
+            merged[cat] = {k: v for k, v in (merged.get(cat) or {}).items() if str(k) not in gone}
+
+    # A removed custom plan also drops its progress
+    for pid in _as_list(dele.get("customPlans")):
+        (merged.get("plans") or {}).pop(str(pid), None)
+
+    # Plans: whole plan removed, or individual days un-ticked
+    for pid in _as_list(dele.get("plansRemoved")):
+        (merged.get("plans") or {}).pop(str(pid), None)
+    for pid, days in (dele.get("plans") or {}).items():
+        entry = (merged.get("plans") or {}).get(pid)
+        if entry and isinstance(days, list):
+            gone_days = set(days)
+            entry["completed_days"] = [d for d in entry.get("completed_days", []) if d not in gone_days]
+
     return merged
 
 def _push_subs_file() -> Path:
@@ -307,23 +527,20 @@ def effective_daily_activity(data: dict) -> dict:
     """
     daily = data.get("dailyActivity", {}) or {}
     contrib = data.get("dailyActivityContrib", {}) or {}
+    ch_contrib = data.get("dailyChaptersContrib", {}) or {}
     effective = {}
-    for date_key, entry in daily.items():
-        entry = entry or {}
+    for date_key in set(daily.keys()) | set(contrib.keys()) | set(ch_contrib.keys()):
+        entry = daily.get(date_key) or {}
         devs = contrib.get(date_key, {}) or {}
+        ch_devs = ch_contrib.get(date_key, {}) or {}
         if devs:
             minutes = round(sum(float(v or 0) for v in devs.values()), 1)
         else:
             minutes = round(float(entry.get("minutes", 0) or 0), 1)
-        effective[date_key] = {
-            "chapters": int(entry.get("chapters", 0) or 0),
-            "minutes": minutes,
-        }
-    # any contribution days missing from dailyActivity (edge case)
-    for date_key, devs in (contrib or {}).items():
-        if date_key not in effective and devs:
-            effective[date_key] = {
-                "chapters": 0,
-                "minutes": round(sum(float(v or 0) for v in devs.values()), 1),
-            }
+        if ch_devs:
+            chapters = int(sum(float(v or 0) for v in ch_devs.values()))
+        else:
+            chapters = int(entry.get("chapters", 0) or 0)
+        if minutes or chapters or date_key in daily:
+            effective[date_key] = {"chapters": chapters, "minutes": minutes}
     return effective

@@ -73,88 +73,7 @@
         return null;
     }
 
-    function localData() {
-        const progress = {};
-        for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (key && key.startsWith('reading_progress_')) {
-                try { progress[key] = JSON.parse(localStorage.getItem(key)); } catch (e) {}
-            }
-        }
-        return {
-            bookmarks: JSON.parse(localStorage.getItem('bibleBookmarks') || '[]'),
-            highlights: JSON.parse(localStorage.getItem('bibleHighlights') || '{}'),
-            highlightColors: JSON.parse(localStorage.getItem('bibleHighlightColors') || '{}'),
-            highlightLabels: JSON.parse(localStorage.getItem('bibleHighlightLabels') || '{}'),
-            memoryState: JSON.parse(localStorage.getItem('bibleMemoryState') || '{}'),
-            notes: JSON.parse(localStorage.getItem('bibleNotes') || '[]'),
-            prayers: JSON.parse(localStorage.getItem('biblePrayers') || '[]'),
-            plans: JSON.parse(localStorage.getItem('biblePlans') || '{}'),
-            customPlans: JSON.parse(localStorage.getItem('bibleCustomPlans') || '{}'),
-            quizStats: JSON.parse(localStorage.getItem('bibleQuizStats') || 'null'),
-            readingLog: JSON.parse(localStorage.getItem('bibleReadingLog') || '[]'),
-            dailyActivity: JSON.parse(localStorage.getItem('bibleDailyActivity') || '{}'),
-            preferred_version: localStorage.getItem('biblePreferredVersion'),
-            progress: progress,
-            font_size: localStorage.getItem('bibleFontSize'),
-            theme: localStorage.getItem('bibleAppTheme'),
-            palette: localStorage.getItem('bibleAppPalette')
-        };
-    }
-
-    async function syncNow() {
-        const user = await fetchUser();
-        if (!user.authenticated) {
-            showToast('Please sign in to sync your data', 'warning');
-            return false;
-        }
-        showToast('Syncing your data...');
-        try {
-            const postBody = Object.assign(localData(), readingBuildDailyPayload());
-            const response = await fetch('/api/sync', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(postBody)
-            });
-            if (response.ok) {
-                readingMarkPosted();
-                const serverData = await fetchSyncData();
-                if (serverData) {
-                    if (serverData.bookmarks) localStorage.setItem('bibleBookmarks', JSON.stringify(serverData.bookmarks));
-                    if (serverData.highlights) localStorage.setItem('bibleHighlights', JSON.stringify(serverData.highlights));
-                    if (serverData.highlightColors) localStorage.setItem('bibleHighlightColors', JSON.stringify(serverData.highlightColors));
-                    if (serverData.highlightLabels) localStorage.setItem('bibleHighlightLabels', JSON.stringify(serverData.highlightLabels));
-                    if (serverData.memoryState) localStorage.setItem('bibleMemoryState', JSON.stringify(serverData.memoryState));
-                    if (serverData.customPlans) localStorage.setItem('bibleCustomPlans', JSON.stringify(serverData.customPlans));
-                    if (serverData.notes) localStorage.setItem('bibleNotes', JSON.stringify(serverData.notes));
-                    if (serverData.prayers) localStorage.setItem('biblePrayers', JSON.stringify(serverData.prayers));
-                    if (serverData.plans) localStorage.setItem('biblePlans', JSON.stringify(serverData.plans));
-                    if (serverData.quizStats) localStorage.setItem('bibleQuizStats', JSON.stringify(serverData.quizStats));
-                    if (serverData.readingLog) localStorage.setItem('bibleReadingLog', JSON.stringify(serverData.readingLog));
-                    if (serverData.dailyActivity) {
-                        readingApplyServerDaily(serverData.dailyActivity);
-                    }
-                    if (serverData.preferred_version) localStorage.setItem('biblePreferredVersion', serverData.preferred_version);
-                    if (serverData.progress) {
-                        Object.keys(serverData.progress).forEach(function (k) {
-                            try { localStorage.setItem(k, JSON.stringify(serverData.progress[k])); } catch (e) {}
-                        });
-                    }
-                    if (serverData.font_size) localStorage.setItem('bibleFontSize', serverData.font_size);
-                    if (serverData.theme) localStorage.setItem('bibleAppTheme', serverData.theme);
-                    if (serverData.palette) { localStorage.setItem('bibleAppPalette', serverData.palette); if (window.MPBPalette) MPBPalette.apply(serverData.palette); }
-                }
-                showToast('Sync completed successfully!', 'success');
-                return true;
-            } else {
-                showToast('Sync failed. Please try again.', 'warning');
-            }
-        } catch (error) {
-            console.error('Sync error:', error);
-            showToast('Sync failed. Please try again.', 'warning');
-        }
-        return false;
-    }
+    /* (sync engine: see "Cross-device sync engine" further down) */
 
     /* ---------- Verse share card (canvas -> PNG, multiple designs) ---------- */
     const VERSE_CARD_TEMPLATES = [
@@ -944,59 +863,597 @@
         return true;
     }
 
-    /* ---------- Automatic data restore (free-tier resilience) ----------
-       On free hosting the server's copy of user data is wiped on every
-       redeploy. The browser copy survives. So whenever a signed-in user
-       opens the app, we silently re-upload their data (throttled to once
-       every 10 minutes) — the server copy rebuilds itself with zero
-       action needed from the user. */
-    async function autoRestoreSync() {
+    /* ====================================================================
+       Cross-device sync engine (protocol v2)
+       --------------------------------------------------------------------
+       One engine for every page. Principles:
+
+       1. localStorage stays the working copy (the app works offline).
+       2. We remember a "base": what the server confirmed at the last sync.
+          Comparing the current local copy with the base tells us exactly
+          what THIS device added / changed / removed since then.
+       3. Only those changes are sent. The server merges them into its copy
+          and answers with the merged result, which we write back (a 3-way
+          merge, so edits made while the request was in flight survive).
+       4. Because removals are explicit, deleting a note, bookmark,
+          highlight, prayer, plan day... on one device deletes it everywhere
+          instead of being "restored" by a device that still had it.
+       5. Reading time and chapters are reported per device and summed.
+       6. Syncing is automatic: shortly after any change, when the app is
+          opened or comes back to the foreground, when the connection returns,
+          and by a light check every 45 seconds.
+       ==================================================================== */
+    var SYNC_BASE_KEY = 'bibleSyncBase';
+    var SYNC_SERVER_ID_KEY = 'bibleSyncServerId';
+    var SYNC_REV_KEY = 'bibleSyncRev';
+    var SYNC_META_KEY = 'bibleSyncMeta';
+
+    // localStorage keys that hold user data (everything else is ignored by the sync hook)
+    var SYNC_KEYS = {
+        bibleBookmarks: 1, bibleHighlights: 1, bibleHighlightColors: 1, bibleHighlightLabels: 1,
+        bibleMemoryState: 1, bibleNotes: 1, biblePrayers: 1, biblePlans: 1, bibleCustomPlans: 1,
+        bibleQuizStats: 1, bibleReadingLog: 1, biblePreferredVersion: 1, bibleFontSize: 1,
+        bibleAppTheme: 1, bibleAppPalette: 1
+    };
+    var SYNC_RISKY_CATS = { bookmarks: 1, highlights: 1, highlightColors: 1, highlightLabels: 1,
+        memoryState: 1, notes: 1, prayers: 1, plans: 1, customPlans: 1 };
+    var SYNC_CATS = ['bookmarks', 'highlights', 'highlightColors', 'highlightLabels', 'memoryState',
+        'notes', 'prayers', 'plans', 'customPlans', 'progress', 'readingLog', 'prefs'];
+    var PREF_KEYS = { font_size: 'bibleFontSize', theme: 'bibleAppTheme', palette: 'bibleAppPalette',
+        preferred_version: 'biblePreferredVersion' };
+
+    var syncInflight = null;
+    var syncRerun = false;
+    var syncTimer = null;
+    var syncApplying = false;
+    var syncAuth = null;          // null = unknown, true / false once known
+    var syncLastRun = 0;
+    var syncStarted = false;
+    var syncReloadPending = false;
+
+    function jget(key, fallback) {
         try {
-            const last = parseInt(localStorage.getItem('bibleLastAutoSync') || '0', 10);
-            if (Date.now() - last < 10 * 60 * 1000) return;
-            const user = await fetchUser();
-            if (!user.authenticated) return;
-            const postBody = Object.assign(localData(), readingBuildDailyPayload());
-            const res = await fetch('/api/sync', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(postBody)
-            });
-            if (res.ok) {
-                localStorage.setItem('bibleLastAutoSync', String(Date.now()));
-                readingMarkPosted();
-                const serverData = await fetchSyncData();
-                if (serverData && serverData.dailyActivity) {
-                    readingApplyServerDaily(serverData.dailyActivity);
-                }
-            }
-        } catch (e) { /* offline - try again next visit */ }
+            var raw = localStorage.getItem(key);
+            if (raw === null || raw === undefined || raw === '') return fallback;
+            var v = JSON.parse(raw);
+            return (v === null || v === undefined) ? fallback : v;
+        } catch (e) { return fallback; }
     }
 
-    // Lightweight push of today's reading time (used on tab hide/unload so
-    // the server always has the freshest minutes without a full sync). When
-    // the response arrives, refresh the cached server total so this device's
-    // display stays in step with other devices.
-    async function pushDailyActivity() {
+    function hashStr(str) {
+        var h = 5381;
+        for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+        return (h >>> 0).toString(36);
+    }
+
+    function itemId(o) {
+        // notes / prayers: stable id (older entries without an id are given one)
+        return o.id || o.created_at || ('legacy-' + hashStr(JSON.stringify(o)));
+    }
+
+    // ---- local copy -> plain object --------------------------------------
+    function readLocalState() {
+        var progress = {};
+        for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i);
+            if (key && key.indexOf('reading_progress_') === 0) {
+                try { var v = JSON.parse(localStorage.getItem(key)); if (v) progress[key] = v; } catch (e) { /* skip */ }
+            }
+        }
+        var prefs = {};
+        Object.keys(PREF_KEYS).forEach(function (name) {
+            var v = localStorage.getItem(PREF_KEYS[name]);
+            if (v !== null && v !== '') prefs[name] = v;
+        });
+        return {
+            bookmarks: jget('bibleBookmarks', []),
+            highlights: jget('bibleHighlights', {}),
+            highlightColors: jget('bibleHighlightColors', {}),
+            highlightLabels: jget('bibleHighlightLabels', {}),
+            memoryState: jget('bibleMemoryState', {}),
+            notes: jget('bibleNotes', []),
+            prayers: jget('biblePrayers', []),
+            plans: jget('biblePlans', {}),
+            customPlans: jget('bibleCustomPlans', {}),
+            progress: progress,
+            readingLog: jget('bibleReadingLog', []),
+            prefs: prefs,
+            quizStats: jget('bibleQuizStats', null)
+        };
+    }
+
+    // ---- state -> {category: {itemKey: valueString}} ---------------------
+    function toItems(state) {
+        var it = {};
+        SYNC_CATS.forEach(function (c) { it[c] = {}; });
+        (Array.isArray(state.bookmarks) ? state.bookmarks : []).forEach(function (b) {
+            if (b && b.reference) it.bookmarks[b.reference] = JSON.stringify(b);
+        });
+        ['highlights'].forEach(function (c) {
+            var m = state[c] || {};
+            Object.keys(m).forEach(function (ch) {
+                (m[ch] || []).forEach(function (v) { it[c][ch + '|' + v] = JSON.stringify(v); });
+            });
+        });
+        ['highlightColors', 'highlightLabels'].forEach(function (c) {
+            var m = state[c] || {};
+            Object.keys(m).forEach(function (ch) {
+                var vm = m[ch] || {};
+                Object.keys(vm).forEach(function (v) { it[c][ch + '|' + v] = JSON.stringify(vm[v]); });
+            });
+        });
+        ['memoryState', 'customPlans', 'progress'].forEach(function (c) {
+            var m = state[c] || {};
+            Object.keys(m).forEach(function (k) { it[c][k] = JSON.stringify(m[k]); });
+        });
+        ['notes', 'prayers'].forEach(function (c) {
+            (Array.isArray(state[c]) ? state[c] : []).forEach(function (o) {
+                if (o && typeof o === 'object') {
+                    var id = itemId(o);
+                    it[c][id] = JSON.stringify(o.id ? o : Object.assign({}, o, { id: id }));
+                }
+            });
+        });
+        var plans = state.plans || {};
+        Object.keys(plans).forEach(function (pid) {
+            var p = plans[pid] || {};
+            it.plans[pid] = JSON.stringify({ start_date: p.start_date || null });
+            (p.completed_days || []).forEach(function (d) { it.plans[pid + '|' + d] = JSON.stringify(d); });
+        });
+        (Array.isArray(state.readingLog) ? state.readingLog : []).forEach(function (d) { it.readingLog[d] = '1'; });
+        Object.keys(state.prefs || {}).forEach(function (k) { it.prefs[k] = String(state.prefs[k]); });
+        return it;
+    }
+
+    // ---- {category: {key: value}} -> state shapes -------------------------
+    function splitKey(k) { var i = k.lastIndexOf('|'); return [k.slice(0, i), k.slice(i + 1)]; }
+    function numericOrString(v) { return /^\d+$/.test(v) ? parseInt(v, 10) : v; }
+
+    function fromItems(it) {
+        var s = {};
+        s.bookmarks = Object.keys(it.bookmarks).map(function (k) { return JSON.parse(it.bookmarks[k]); });
+        s.highlights = {};
+        Object.keys(it.highlights).forEach(function (k) {
+            var p = splitKey(k);
+            (s.highlights[p[0]] = s.highlights[p[0]] || []).push(JSON.parse(it.highlights[k]));
+        });
+        Object.keys(s.highlights).forEach(function (ch) {
+            s.highlights[ch].sort(function (a, b) { return a - b; });
+        });
+        ['highlightColors', 'highlightLabels'].forEach(function (c) {
+            s[c] = {};
+            Object.keys(it[c]).forEach(function (k) {
+                var p = splitKey(k);
+                (s[c][p[0]] = s[c][p[0]] || {})[p[1]] = JSON.parse(it[c][k]);
+            });
+        });
+        ['memoryState', 'customPlans', 'progress'].forEach(function (c) {
+            s[c] = {};
+            Object.keys(it[c]).forEach(function (k) { s[c][k] = JSON.parse(it[c][k]); });
+        });
+        ['notes', 'prayers'].forEach(function (c) {
+            s[c] = Object.keys(it[c]).map(function (k) { return JSON.parse(it[c][k]); });
+            s[c].sort(function (a, b) { return String(a.created_at || '') < String(b.created_at || '') ? -1 : 1; });
+        });
+        s.plans = {};
+        Object.keys(it.plans).forEach(function (k) {
+            if (k.indexOf('|') === -1) {
+                var meta = JSON.parse(it.plans[k]);
+                s.plans[k] = s.plans[k] || { start_date: null, completed_days: [] };
+                s.plans[k].start_date = meta.start_date || null;
+            }
+        });
+        Object.keys(it.plans).forEach(function (k) {
+            if (k.indexOf('|') !== -1) {
+                var p = splitKey(k);
+                s.plans[p[0]] = s.plans[p[0]] || { start_date: null, completed_days: [] };
+                s.plans[p[0]].completed_days.push(JSON.parse(it.plans[k]));
+            }
+        });
+        Object.keys(s.plans).forEach(function (pid) {
+            s.plans[pid].completed_days.sort(function (a, b) { return a - b; });
+        });
+        s.readingLog = Object.keys(it.readingLog).sort();
+        s.prefs = {};
+        Object.keys(it.prefs).forEach(function (k) { s.prefs[k] = it.prefs[k]; });
+        return s;
+    }
+
+    // ---- what changed between two item maps -------------------------------
+    function diffItems(cur, base, full) {
+        var add = {}, del = {};
+        SYNC_CATS.forEach(function (c) {
+            add[c] = {}; del[c] = [];
+            Object.keys(cur[c]).forEach(function (k) {
+                if (full || base[c][k] !== cur[c][k]) add[c][k] = cur[c][k];
+            });
+            if (!full && c !== 'readingLog' && c !== 'prefs') {
+                Object.keys(base[c] || {}).forEach(function (k) {
+                    if (!(k in cur[c])) del[c].push(k);
+                });
+            }
+        });
+        return { add: add, del: del };
+    }
+
+    function emptyItems() {
+        var it = {};
+        SYNC_CATS.forEach(function (c) { it[c] = {}; });
+        return it;
+    }
+
+    // Wire format the server expects (see apply_sync_delta in storage.py)
+    function buildWire(addItems, delItems, quizStats) {
+        var add = fromItems(addItems);
+        var prefsAdd = add.prefs;
+        delete add.prefs;
+        Object.keys(prefsAdd).forEach(function (k) { add[k] = prefsAdd[k]; });
+        if (quizStats) add.quizStats = quizStats;
+
+        function plainKeys(list) { return list; }
+        var del = {
+            bookmarks: plainKeys(delItems.bookmarks),
+            notes: plainKeys(delItems.notes),
+            prayers: plainKeys(delItems.prayers),
+            highlights: plainKeys(delItems.highlights),
+            highlightColors: plainKeys(delItems.highlightColors),
+            highlightLabels: plainKeys(delItems.highlightLabels),
+            memoryState: plainKeys(delItems.memoryState),
+            customPlans: plainKeys(delItems.customPlans),
+            progress: plainKeys(delItems.progress),
+            plans: {},
+            plansRemoved: []
+        };
+        // plans: "pid|day" = un-ticked day, bare "pid" = plan removed
+        delItems.plans.forEach(function (k) {
+            if (k.indexOf('|') === -1) del.plansRemoved.push(k);
+            else {
+                var p = splitKey(k);
+                (del.plans[p[0]] = del.plans[p[0]] || []).push(numericOrString(p[1]));
+            }
+        });
+        // a plan that was only removed has no add entry; a plan with only a changed
+        // start date still needs its entry
+        return { add: add, del: del };
+    }
+
+    // ---- is it a bad moment to rewrite what the page shows? ---------------
+    function syncUserBusy() {
         try {
-            const body = readingBuildDailyPayload();
-            const res = await fetch('/api/sync', {
+            var a = document.activeElement;
+            if (a && (a.tagName === 'TEXTAREA' || a.isContentEditable ||
+                (a.tagName === 'INPUT' && /^(text|search|email|url|tel|number|password)$/i.test(a.type || 'text')))) return true;
+            if (document.querySelector('.modal.show')) return true;
+        } catch (e) { /* ignore */ }
+        return false;
+    }
+
+    function itemsEqual(a, b) {
+        var ka = Object.keys(a), kb = Object.keys(b);
+        if (ka.length !== kb.length) return false;
+        for (var i = 0; i < ka.length; i++) if (a[ka[i]] !== b[ka[i]]) return false;
+        return true;
+    }
+
+    // ---- write a merged server copy back into localStorage ----------------
+    // Returns { changedCats: [...], postponed: [...] }.
+    function applyServerState(serverState, snapItems, busy) {
+        var serverItems = toItems(serverState);
+        var curItems = toItems(readLocalState());
+        var changed = [], postponed = [];
+        var finalItems = emptyItems();
+
+        SYNC_CATS.forEach(function (c) {
+            // 3-way: start from the server, re-apply whatever the user changed
+            // locally while the request was in flight
+            var out = Object.assign({}, serverItems[c]);
+            Object.keys(curItems[c]).forEach(function (k) {
+                if (snapItems[c][k] !== curItems[c][k]) out[k] = curItems[c][k];
+            });
+            if (c !== 'readingLog' && c !== 'prefs') {
+                Object.keys(snapItems[c]).forEach(function (k) {
+                    if (!(k in curItems[c])) delete out[k];
+                });
+            }
+            if (c === 'prefs') {
+                // never erase a local preference just because the server has none
+                Object.keys(curItems.prefs).forEach(function (k) { if (!(k in out)) out[k] = curItems.prefs[k]; });
+            }
+            finalItems[c] = out;
+            if (!itemsEqual(out, curItems[c])) {
+                if (busy && SYNC_RISKY_CATS[c]) postponed.push(c);
+                else changed.push(c);
+            }
+        });
+        if (!changed.length) return { changedCats: [], postponed: postponed, finalItems: finalItems };
+
+        var st = fromItems(finalItems);
+        syncApplying = true;
+        try {
+            function put(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+            if (changed.indexOf('bookmarks') !== -1) put('bibleBookmarks', st.bookmarks);
+            if (changed.indexOf('highlights') !== -1) put('bibleHighlights', st.highlights);
+            if (changed.indexOf('highlightColors') !== -1) put('bibleHighlightColors', st.highlightColors);
+            if (changed.indexOf('highlightLabels') !== -1) put('bibleHighlightLabels', st.highlightLabels);
+            if (changed.indexOf('memoryState') !== -1) put('bibleMemoryState', st.memoryState);
+            if (changed.indexOf('notes') !== -1) put('bibleNotes', st.notes);
+            if (changed.indexOf('prayers') !== -1) put('biblePrayers', st.prayers);
+            if (changed.indexOf('plans') !== -1) put('biblePlans', st.plans);
+            if (changed.indexOf('customPlans') !== -1) put('bibleCustomPlans', st.customPlans);
+            if (changed.indexOf('readingLog') !== -1) put('bibleReadingLog', st.readingLog);
+            if (changed.indexOf('progress') !== -1) {
+                var existing = [];
+                for (var i = 0; i < localStorage.length; i++) {
+                    var k = localStorage.key(i);
+                    if (k && k.indexOf('reading_progress_') === 0) existing.push(k);
+                }
+                existing.forEach(function (k) { if (!(k in st.progress)) localStorage.removeItem(k); });
+                Object.keys(st.progress).forEach(function (k) { put(k, st.progress[k]); });
+            }
+            if (changed.indexOf('prefs') !== -1) {
+                Object.keys(PREF_KEYS).forEach(function (name) {
+                    if (st.prefs[name] !== undefined && localStorage.getItem(PREF_KEYS[name]) !== st.prefs[name]) {
+                        localStorage.setItem(PREF_KEYS[name], st.prefs[name]);
+                        if (name === 'theme') {
+                            document.documentElement.setAttribute('data-theme', st.prefs[name]);
+                            try { updateThemeIcons(st.prefs[name]); } catch (e) { /* ignore */ }
+                        }
+                        if (name === 'palette' && window.MPBPalette) window.MPBPalette.apply(st.prefs[name]);
+                    }
+                });
+            }
+        } finally { syncApplying = false; }
+        return { changedCats: changed, postponed: postponed, finalItems: finalItems };
+    }
+
+    function applyQuizStats(serverStats, snapQuiz) {
+        // server total = union of every device's attempts. Keep the local copy
+        // only if the user finished a quiz while the request was in flight.
+        if (!serverStats) return;
+        var cur = localStorage.getItem('bibleQuizStats');
+        var curStr = cur === null ? 'null' : cur;
+        if (curStr !== snapQuiz) return;
+        syncApplying = true;
+        try { localStorage.setItem('bibleQuizStats', JSON.stringify(serverStats)); } finally { syncApplying = false; }
+    }
+
+    // ---- network ----------------------------------------------------------
+    function localDay() { return readingTodayKey(); }
+
+    async function postSync(body) {
+        var res = await fetch('/api/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            credentials: 'same-origin'
+        });
+        if (res.status === 401) { syncAuth = false; return { unauth: true }; }
+        if (!res.ok) throw new Error('sync http ' + res.status);
+        return await res.json();
+    }
+
+    function scheduleReload() {
+        // Pages keep notes / highlights / etc. in memory. After another device
+        // changed them we reload once (when the user is not typing) so the
+        // page shows - and later saves - the merged data, never a stale copy.
+        try {
+            var last = parseInt(sessionStorage.getItem('mpbSyncReloadAt') || '0', 10);
+            if (Date.now() - last < 15000) return;
+        } catch (e) { /* ignore */ }
+        if (document.hidden) { syncReloadPending = true; return; }
+        if (syncUserBusy()) { setTimeout(scheduleReload, 8000); return; }
+        try { sessionStorage.setItem('mpbSyncReloadAt', String(Date.now())); } catch (e) { /* ignore */ }
+        showToast('Updated from your other device', 'success');
+        setTimeout(function () { window.location.reload(); }, 900);
+    }
+
+    async function doSync(opts) {
+        opts = opts || {};
+        if (syncAuth === null) {
+            var u = await fetchUser();
+            syncAuth = !!(u && u.authenticated);
+        }
+        if (!syncAuth) {
+            if (opts.toast) showToast('Please sign in to sync your data', 'warning');
+            return false;
+        }
+        if (opts.toast) showToast('Syncing your data...');
+
+        var baseRaw = jget(SYNC_BASE_KEY, null);
+        var serverId = localStorage.getItem(SYNC_SERVER_ID_KEY);
+        var full = !(baseRaw && serverId);
+        var baseItems = full ? emptyItems() : baseRaw;
+        SYNC_CATS.forEach(function (c) { if (!baseItems[c]) baseItems[c] = {}; });
+
+        for (var attempt = 0; attempt < 2; attempt++) {
+            var local = readLocalState();
+            var snapItems = toItems(local);
+            var snapQuiz = localStorage.getItem('bibleQuizStats');
+            snapQuiz = snapQuiz === null ? 'null' : snapQuiz;
+            var diff = diffItems(snapItems, baseItems, full);
+            var wire = buildWire(fromItemsMap(diff.add), diff.del, local.quizStats);
+            var daily = readingCollectDaily();
+            var body = {
+                sync_v: 2,
+                server_id: full ? null : serverId,
+                full: full,
+                add: wire.add,
+                del: wire.del,
+                daily: daily.payload,
+                device_id: readingDeviceId(),
+                today: localDay()
+            };
+            var resp;
+            try { resp = await postSync(body); }
+            catch (e) { if (opts.toast) showToast('Sync failed. Please try again.', 'warning'); return false; }
+            if (resp.unauth) { if (opts.toast) showToast('Please sign in to sync your data', 'warning'); return false; }
+            if (resp.need_full) { full = true; baseItems = emptyItems(); continue; }
+            if (!resp.success) { if (opts.toast) showToast('Sync failed. Please try again.', 'warning'); return false; }
+
+            // ---- success: confirm what we sent, then merge the answer in
+            readingMarkPosted(daily.sent);
+            var sdata = resp.data || {};
+            var serverState = {
+                bookmarks: sdata.bookmarks || [], highlights: sdata.highlights || {},
+                highlightColors: sdata.highlightColors || {}, highlightLabels: sdata.highlightLabels || {},
+                memoryState: sdata.memoryState || {}, notes: sdata.notes || [], prayers: sdata.prayers || [],
+                plans: sdata.plans || {}, customPlans: sdata.customPlans || {}, progress: sdata.progress || {},
+                readingLog: sdata.readingLog || [],
+                prefs: {}
+            };
+            Object.keys(PREF_KEYS).forEach(function (name) {
+                if (sdata[name] !== null && sdata[name] !== undefined && sdata[name] !== '') serverState.prefs[name] = String(sdata[name]);
+            });
+            var serverItems = toItems(serverState);
+            var busy = syncUserBusy();
+            var res2 = applyServerState(serverState, snapItems, busy);
+            applyQuizStats(sdata.quizStats, snapQuiz);
+            if (sdata.dailyActivity) readingApplyServerDaily(sdata.dailyActivity);
+
+            // base = what the server holds. For categories we postponed (user busy)
+            // the base is the old one patched with the changes we just sent, so the
+            // server's other-device changes are still seen as "new" next time.
+            var newBase = {};
+            SYNC_CATS.forEach(function (c) {
+                if (res2.postponed.indexOf(c) !== -1) {
+                    var patched = Object.assign({}, baseItems[c]);
+                    Object.keys(diff.add[c]).forEach(function (k) { patched[k] = diff.add[c][k]; });
+                    diff.del[c].forEach(function (k) { delete patched[k]; });
+                    newBase[c] = patched;
+                } else {
+                    newBase[c] = serverItems[c];
+                }
+            });
+            try {
+                localStorage.setItem(SYNC_BASE_KEY, JSON.stringify(newBase));
+                localStorage.setItem(SYNC_SERVER_ID_KEY, resp.server_id || '');
+                if (!res2.postponed.length) localStorage.setItem(SYNC_REV_KEY, String(resp.rev || 0));
+                localStorage.setItem(SYNC_META_KEY, JSON.stringify({ at: Date.now() }));
+            } catch (e) { /* storage full: next sync will simply send a full copy */ }
+
+            // streak badge / bible-year info for pages that show them
+            try { window.dispatchEvent(new CustomEvent('mpb:synced', { detail: { data: sdata, changed: res2.changedCats } })); } catch (e) { /* old browsers */ }
+
+            var risky = res2.changedCats.filter(function (c) { return SYNC_RISKY_CATS[c]; });
+            if (risky.length) scheduleReload();
+            if (res2.postponed.length) setTimeout(function () { syncNow({ silent: true }); }, 6000);
+
+            if (opts.toast) showToast('Sync completed successfully!', 'success');
+            return true;
+        }
+        if (opts.toast) showToast('Sync failed. Please try again.', 'warning');
+        return false;
+    }
+
+    function fromItemsMap(items) {
+        // diff.add holds changed items only; fromItems rebuilds the shapes from them
+        var it = emptyItems();
+        SYNC_CATS.forEach(function (c) { it[c] = items[c] || {}; });
+        return it;
+    }
+
+    // Single-flight: if a sync is running, run exactly one more right after it.
+    function syncNow(opts) {
+        opts = opts || {};
+        if (opts.silent === undefined && opts.toast === undefined) opts.toast = true;   // MPB.syncNow() from menus
+        if (opts.silent) opts.toast = false;
+        if (syncInflight) { syncRerun = true; return syncInflight; }
+        syncLastRun = Date.now();
+        syncInflight = doSync(opts).catch(function (e) { console.warn('sync error', e); return false; })
+            .then(function (ok) {
+                syncInflight = null;
+                if (syncRerun) { syncRerun = false; syncNow({ silent: true }); }
+                return ok;
+            });
+        return syncInflight;
+    }
+
+    function scheduleSync(delayMs) {
+        if (syncAuth === false) return;
+        if (syncTimer) clearTimeout(syncTimer);
+        syncTimer = setTimeout(function () { syncTimer = null; syncNow({ silent: true }); }, delayMs || 2500);
+    }
+
+    function hasUnreportedReading() {
+        try { return Object.keys(readingCollectDaily().sent).length > 0; } catch (e) { return false; }
+    }
+
+    // light check: has another device changed anything?
+    async function pollServer() {
+        if (syncAuth === false || syncInflight || document.hidden) return;
+        try {
+            if (hasUnreportedReading()) { syncNow({ silent: true }); return; }
+            var res = await fetch('/api/sync?rev_only=1', { credentials: 'same-origin' });
+            if (res.status === 401) { syncAuth = false; return; }
+            if (!res.ok) return;
+            var j = await res.json();
+            var known = localStorage.getItem(SYNC_REV_KEY);
+            if (String(j.rev) !== known || j.server_id !== localStorage.getItem(SYNC_SERVER_ID_KEY)) syncNow({ silent: true });
+        } catch (e) { /* offline */ }
+    }
+
+    // Send what we can while the page is closing / hidden (reading time!)
+    function flushOnHide() {
+        if (syncAuth === false) return;
+        try {
+            readingFlushTime();
+            var daily = readingCollectDaily();
+            if (!Object.keys(daily.sent).length) return;
+            fetch('/api/sync', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body),
-                keepalive: true
-            });
-            if (res.ok) {
-                readingMarkPosted();
-                try {
-                    const serverData = await fetchSyncData();
-                    if (serverData && serverData.dailyActivity) {
-                        readingApplyServerDaily(serverData.dailyActivity);
-                    }
-                } catch (e2) { /* response may not arrive during unload */ }
-            }
-        } catch (e) { /* offline or closing tab */ }
+                body: JSON.stringify({ sync_v: 2, server_id: localStorage.getItem(SYNC_SERVER_ID_KEY), full: false,
+                    add: {}, del: {}, daily: daily.payload, device_id: readingDeviceId(), today: localDay() }),
+                keepalive: true, credentials: 'same-origin'
+            }).then(function (r) { if (r.ok) readingMarkPosted(daily.sent); }).catch(function () { /* ignore */ });
+        } catch (e) { /* ignore */ }
     }
+
+    function hookStorage() {
+        try {
+            var proto = Storage.prototype;
+            if (proto.__mpbHooked) return;
+            var origSet = proto.setItem, origRemove = proto.removeItem;
+            function tracked(key) {
+                return !!key && (SYNC_KEYS[key] === 1 || String(key).indexOf('reading_progress_') === 0);
+            }
+            proto.setItem = function (key, value) {
+                var before = (this === window.localStorage && tracked(key)) ? this.getItem(key) : undefined;
+                origSet.apply(this, arguments);
+                if (this === window.localStorage && !syncApplying && tracked(key) && before !== String(value)) scheduleSync(2500);
+            };
+            proto.removeItem = function (key) {
+                var had = (this === window.localStorage && tracked(key)) ? this.getItem(key) !== null : false;
+                origRemove.apply(this, arguments);
+                if (this === window.localStorage && !syncApplying && had) scheduleSync(2500);
+            };
+            proto.__mpbHooked = true;
+        } catch (e) { /* storage hook unavailable: periodic sync still covers changes */ }
+    }
+
+    async function startAutoSync() {
+        if (syncStarted) return;
+        syncStarted = true;
+        var u = await fetchUser();
+        syncAuth = !!(u && u.authenticated);
+        if (!syncAuth) return;
+        syncNow({ silent: true });
+        setInterval(pollServer, 45000);
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) flushOnHide();
+            else {
+                if (syncReloadPending) { syncReloadPending = false; scheduleReload(); }
+                else if (Date.now() - syncLastRun > 5000) syncNow({ silent: true });
+            }
+        });
+        window.addEventListener('pagehide', flushOnHide);
+        window.addEventListener('online', function () { syncNow({ silent: true }); });
+        window.addEventListener('focus', function () { if (Date.now() - syncLastRun > 15000) syncNow({ silent: true }); });
+    }
+
+    // Lightweight push of today's reading time (kept for pages that call it)
+    function pushDailyActivity() { flushOnHide(); scheduleSync(1500); }
+
 
     /* ---------- Daily verse reminders (Web Push) ---------- */
     const PUSH_STATE_KEY = 'biblePushReminders';
@@ -1262,12 +1719,16 @@
     }
 
     /* ---------- Shared reading-time tracker (books reader + profile) ----------
-       Stores per-day {chapters, minutes} in localStorage under 'bibleDailyActivity'.
-       The day key is the local date, so the counters reset automatically at
-       midnight. Time accrues while the tab is open and visible; it pauses when
-       the user leaves and continues on the next visit the same day. */
+       Every device counts ITS OWN minutes and chapters per day, stored in
+       localStorage under 'bibleDailyActivity' ({date: {chapters, minutes}}).
+       The day key is the local date. Each device reports its own numbers to
+       the server under its device id; the server SUMS the devices, so time
+       read on the phone and on the laptop adds up. What is shown is
+       "everyone else's total + what this device has counted since it last
+       reported", so every device shows the same figure. */
     var READING_DAILY_KEY = 'bibleDailyActivity';
     var READING_SYNC_KEY = 'bibleDailySync';
+    var READING_POSTED_KEY = 'bibleDailyPosted';
     var READING_DEVICE_KEY = 'bibleDeviceId';
     var readingTrackerStarted = false;
     var readingLastFlush = Date.now();
@@ -1295,21 +1756,23 @@
         } catch (e) { return 'dev-unknown'; }
     }
 
-    // {date, posted, serverTotal}: `posted` is the device's own tracked
-    // minutes most recently sent to the server; `serverTotal` is the
-    // effective cross-device total the server last reported for this day.
-    // Displayed minutes = serverTotal - posted + localOwn, so every device
-    // shows the same day total plus whatever THIS device tracked since.
+    // {date, serverTotal, serverChapters}: the cross-device totals the server
+    // last reported for today (they include what this device already sent).
     function readingSyncState() {
         try {
             var s = JSON.parse(localStorage.getItem(READING_SYNC_KEY) || 'null');
             if (s && s.date === readingTodayKey()) return s;
         } catch (e) { /* ignore */ }
-        return { date: readingTodayKey(), posted: 0, serverTotal: 0 };
+        return { date: readingTodayKey(), serverTotal: 0, serverChapters: 0 };
     }
 
     function readingSaveSyncState(st) {
         try { localStorage.setItem(READING_SYNC_KEY, JSON.stringify(st)); } catch (e) { /* ignore */ }
+    }
+
+    // {date: {m, c}}: the numbers the server has confirmed for THIS device.
+    function readingPostedMap() {
+        try { return JSON.parse(localStorage.getItem(READING_POSTED_KEY) || '{}') || {}; } catch (e) { return {}; }
     }
 
     function readingDailyLoad() {
@@ -1334,10 +1797,19 @@
         var d = readingDailyLoad();
         var k = readingTodayKey();
         var e = d[k] || { chapters: 0, minutes: 0 };
-        var own = e.minutes || 0;
+        var ownMin = e.minutes || 0;
+        var ownCh = e.chapters || 0;
         var st = readingSyncState();
-        var display = Math.max(0, (st.serverTotal || 0) - (st.posted || 0) + own);
-        return { date: k, chapters: e.chapters || 0, minutes: Math.round(display * 10) / 10, ownMinutes: own };
+        var p = readingPostedMap()[k] || { m: 0, c: 0 };
+        var dispMin = Math.max(0, (st.serverTotal || 0) - (p.m || 0) + ownMin);
+        var dispCh = Math.max(0, (st.serverChapters || 0) - (p.c || 0) + ownCh);
+        return {
+            date: k,
+            chapters: Math.round(dispCh),
+            minutes: Math.round(dispMin * 10) / 10,
+            ownMinutes: ownMin,
+            ownChapters: ownCh
+        };
     }
 
     function readingFlushTime() {
@@ -1370,6 +1842,7 @@
             else readingLastFlush = Date.now();
         });
         window.addEventListener('beforeunload', readingFlushTime);
+        window.addEventListener('pagehide', readingFlushTime);
     }
 
     function trackChapterRead(slug, chapter) {
@@ -1388,6 +1861,7 @@
             localStorage.setItem('bibleLastChapterKey', thisKey);
             localStorage.setItem('bibleLastChapterTime', String(now.getTime()));
             readingNotify(readingGetToday());
+            scheduleSync(4000);   // new chapter counted -> report it soon
         } catch (e) { /* ignore */ }
     }
 
@@ -1395,47 +1869,48 @@
         if (typeof cb === 'function') readingTickCallbacks.push(cb);
     }
 
-    // This device's own tracked minutes for today, contributed under its
-    // stable device id: {date: {deviceId: ownMinutes}}. The server keeps the
-    // latest value per device (re-sends are harmless) and SUMS across
-    // devices, so time read on the computer and the phone adds up instead
-    // of one overwriting the other.
-    function readingBuildDailyPayload() {
-        var today = readingGetToday();
-        var own = today.ownMinutes;
-        var contrib = {};
-        if (own > 0) {
-            var devMap = {};
-            devMap[readingDeviceId()] = Math.round(own * 10) / 10;
-            contrib[today.date] = devMap;
-        }
-        var todayOnly = {};
-        todayOnly[today.date] = { chapters: today.chapters, minutes: own };
-        return { dailyActivity: todayOnly, dailyActivityContrib: contrib };
+    // What this device still has to report: every recent day whose own
+    // minutes / chapters differ from what the server confirmed. Sending ALL
+    // unreported days (not just today) means time read just before midnight,
+    // or while offline, is never lost.
+    function readingCollectDaily() {
+        var d = readingDailyLoad();
+        var posted = readingPostedMap();
+        var dev = readingDeviceId();
+        var minutes = {}, chapters = {}, sent = {};
+        Object.keys(d).forEach(function (day) {
+            var e = d[day] || {};
+            var m = Math.round((e.minutes || 0) * 10) / 10;
+            var c = e.chapters || 0;
+            var p = posted[day] || { m: 0, c: 0 };
+            if (m > (p.m || 0) || c > (p.c || 0)) {
+                if (m > 0) { minutes[day] = {}; minutes[day][dev] = m; }
+                if (c > 0) { chapters[day] = {}; chapters[day][dev] = c; }
+                sent[day] = { m: m, c: c };
+            }
+        });
+        return { payload: { dailyActivityContrib: minutes, dailyChaptersContrib: chapters }, sent: sent };
     }
 
-    // Record that the server accepted this device's contribution, and cache
-    // the server's effective total so the display matches across devices.
-    function readingMarkPosted() {
-        var st = readingSyncState();
-        st.posted = readingGetToday().ownMinutes;
-        readingSaveSyncState(st);
+    function readingMarkPosted(sent) {
+        try {
+            var posted = readingPostedMap();
+            Object.keys(sent || {}).forEach(function (day) { posted[day] = sent[day]; });
+            var cutoff = readingLocalDateKey(new Date(Date.now() - 70 * 24 * 3600 * 1000));
+            Object.keys(posted).forEach(function (k) { if (k < cutoff) delete posted[k]; });
+            localStorage.setItem(READING_POSTED_KEY, JSON.stringify(posted));
+        } catch (e) { /* ignore */ }
     }
 
+    // Cache the server's cross-device totals for today so this device shows
+    // the same figure as the others.
     function readingApplyServerDaily(serverDaily) {
         try {
             if (!serverDaily) return;
-            var todayKey = readingTodayKey();
-            var serverToday = serverDaily[todayKey] || { chapters: 0, minutes: 0 };
-            var d = readingDailyLoad();
-            var localToday = d[todayKey] || { chapters: 0, minutes: 0 };
-            d[todayKey] = {
-                chapters: Math.max(localToday.chapters || 0, serverToday.chapters || 0),
-                minutes: localToday.minutes || 0
-            };
-            readingDailySave(d);
+            var serverToday = serverDaily[readingTodayKey()] || { chapters: 0, minutes: 0 };
             var st = readingSyncState();
             st.serverTotal = serverToday.minutes || 0;
+            st.serverChapters = serverToday.chapters || 0;
             readingSaveSyncState(st);
             readingNotify(readingGetToday());
         } catch (e) { /* ignore */ }
@@ -1463,10 +1938,11 @@
         getTodayActivity: readingGetToday,
         onReadingActivity: onReadingActivity,
         pushDailyActivity: pushDailyActivity,
+        scheduleSync: scheduleSync,
         getLocalDateKey: readingTodayKey,
-        getDailySyncPayload: readingBuildDailyPayload,
+        getDailySyncPayload: function () { return readingCollectDaily().payload; },
         applyServerDailyActivity: readingApplyServerDaily,
-        markDailyPosted: readingMarkPosted,
+        markDailyPosted: function () { /* handled by the sync engine */ },
         openVersionPicker: showVersionPicker
     };
 
@@ -1688,7 +2164,8 @@
     });
     refreshPushUI();
     pushResync();
-    autoRestoreSync();
+    hookStorage();
+    startAutoSync();
     if (window.MPB_BOOK_SLUGS === undefined) {
         // Default list of book slugs (used by parseReference)
         window.MPB_BOOK_SLUGS = [
