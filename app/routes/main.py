@@ -5,6 +5,7 @@ import datetime as dt
 import requests
 import os
 from app.bible.books import API_BIBLE_VERSIONS, BIBLE_BOOKS, VERSION_LIST
+from app.bible.plans import READING_PLANS
 from app.content import search_kjv
 from app.services.daily_verse import get_daily_verse
 from app.services.emailer import _send_contact_email_resend
@@ -21,6 +22,7 @@ def index():
         "index.html",
         current_year=dt.datetime.now().year,
         daily_verse=daily_verse,
+        plan_titles={p["id"]: p["title"] for p in READING_PLANS},
         books=BIBLE_BOOKS,
         versions=VERSION_LIST,
         user=user
@@ -79,6 +81,7 @@ def search():
         "index.html",
         current_year=dt.datetime.now().year,
         daily_verse=daily_verse,
+        plan_titles={p["id"]: p["title"] for p in READING_PLANS},
         books=BIBLE_BOOKS,
         versions=VERSION_LIST,
         search_results=search_results,

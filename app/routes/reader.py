@@ -116,7 +116,8 @@ def books(book_slug):
             error_message = f"Error loading chapter: {str(e)}"
 
     headings = {}
-    if selected_chapter and verses and version_uses_headings(selected_version):
+    if selected_chapter and verses and version_uses_headings(selected_version) and not (
+            selected_version == "en-dra" and book["slug"] == "psalms"):
         headings = chapter_headings(book["slug"], selected_chapter)
 
     return render_template(
@@ -131,6 +132,8 @@ def books(book_slug):
         headings=headings,
         versions=VERSION_LIST,
         error_message=error_message,
+        substituted=bool(verses) and verses[0].get("source_version") == "en-kjv",
+        requested_version_name=get_version_name(selected_version),
         user=user
     )
 
@@ -158,6 +161,7 @@ def api_chapter(book_name, chapter):
         'version': selected_version,
         'version_name': get_version_name(selected_version),
         'verse_count': len(verses),
+        'substituted': verses[0].get('source_version') == 'en-kjv',
         'chapter_text': chapter_text,
         'verses': verses,
     })

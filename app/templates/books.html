@@ -1935,6 +1935,11 @@
                         </form>
                     {% endif %}
 
+                    {% if substituted %}
+                        <div class="alert alert-warning" role="status">
+                            {{ requested_version_name }} is unavailable right now, so this chapter is shown in the King James Version.
+                        </div>
+                    {% endif %}
                     {% if error_message %}
                         <div class="alert alert-warning mt-3" role="alert">
                             {{ error_message }}
@@ -2056,24 +2061,26 @@
                         </div>
                     </div>
 
+                    {% include "_reader_style.html" %}
                     <div class="row g-0" id="versesContainer">
                         {% for verse in verses %}
-                            {% if headings.get(loop.index) %}
-                            <div class="col-12 verse-heading" data-heading-verse="{{ loop.index }}">{{ headings.get(loop.index) }}</div>
+{% set n = verse.verse|int(loop.index) %}
+                            {% if headings.get(n) %}
+                            <div class="col-12 verse-heading" data-heading-verse="{{ n }}">{{ headings.get(n) }}</div>
                             {% endif %}
-                            <div class="col-12 verse-item" id="verse-{{ loop.index }}" data-verse="{{ loop.index }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ loop.index }}">
+                            <div class="col-12 verse-item" id="verse-{{ n }}" data-verse="{{ n }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ n }}">
                                 <div class="verse-content">
-                                    <span class="verse-number">{{ loop.index }}.</span>
-                                    <span class="verse-text" id="verse-text-{{ loop.index }}">{{ verse.text }}</span>
+                                    <span class="verse-number">{{ n }}.</span>
+                                    <span class="verse-text" id="verse-text-{{ n }}">{{ verse.text }}</span>
                                 </div>
-                                <button class="bookmark-btn" data-verse="{{ loop.index }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ loop.index }}" data-text="{{ verse.text }}" title="Bookmark this verse">
+                                <button class="bookmark-btn" data-verse="{{ n }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ n }}" data-text="{{ verse.text }}" title="Bookmark this verse">
                                     <i class="far fa-bookmark"></i>
                                 </button>
                                 <div class="verse-actions">
-                                    <button class="verse-action-btn note-btn" data-verse="{{ loop.index }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ loop.index }}" data-text="{{ verse.text }}" title="Add a note">
+                                    <button class="verse-action-btn note-btn" data-verse="{{ n }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ n }}" data-text="{{ verse.text }}" title="Add a note">
                                         <i class="fas fa-pen-nib"></i>
                                     </button>
-                                    <button class="verse-action-btn share-btn" data-verse="{{ loop.index }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ loop.index }}" data-text="{{ verse.text }}" title="Share this verse">
+                                    <button class="verse-action-btn share-btn" data-verse="{{ n }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ n }}" data-text="{{ verse.text }}" title="Share this verse">
                                         <i class="fas fa-share-nodes"></i>
                                     </button>
                                 </div>

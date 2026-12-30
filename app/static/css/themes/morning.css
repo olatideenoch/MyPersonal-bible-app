@@ -1,0 +1,333 @@
+/* ============================================================
+   MyPersonal Bible - Morning Reading Mode Theme
+   ============================================================ */
+
+/* Morning mode: Warm, bright, energizing */
+/* Activated via <body data-reading-mode="morning"> or JS */
+
+[data-reading-mode="morning"] {
+  /* Morning-specific overrides */
+  --mode-accent: #e8b86a;
+  --mode-accent-light: #f5e6c8;
+  --mode-accent-dark: #c9923a;
+  --mode-bg-primary: #fefdf8;
+  --mode-bg-secondary: #faf6ee;
+  --mode-bg-tertiary: #f2e8d0;
+  --mode-text-primary: #2d1b00;
+  --mode-text-secondary: #6b3f12;
+  --mode-text-muted: #8a7256;
+  --mode-card-bg: #ffffff;
+  --mode-border-color: rgba(201, 146, 58, 0.15);
+  --mode-shadow: 0 10px 30px rgba(26,15,0,0.08);
+}
+
+/* Dark mode morning */
+[data-theme="dark"][data-reading-mode="morning"] {
+  --mode-bg-primary: #2a1a08;
+  --mode-bg-secondary: #3d2205;
+  --mode-bg-tertiary: #4a2f0a;
+  --mode-text-primary: #fefdf8;
+  --mode-text-secondary: #e8b86a;
+  --mode-text-muted: #b8a082;
+  --mode-card-bg: #2a1a08;
+  --mode-border-color: rgba(232, 184, 106, 0.2);
+  --mode-shadow: 0 10px 30px rgba(0,0,0,0.4);
+}
+
+/* Morning header banner */
+.morning-banner {
+  background: linear-gradient(135deg, #fff8e7 0%, #fefdf8 100%);
+  border-bottom: 2px solid var(--mode-accent);
+  padding: 20px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+[data-theme="dark"] .morning-banner {
+  background: linear-gradient(135deg, #3d2205 0%, #2a1a08 100%);
+}
+
+.morning-banner::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle at 30% 20%, rgba(232, 184, 106, 0.15) 0%, transparent 50%),
+              radial-gradient(circle at 70% 80%, rgba(255, 213, 79, 0.1) 0%, transparent 40%);
+  animation: morningGlow 8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes morningGlow {
+  0%, 100% { opacity: 0.5; transform: rotate(0deg); }
+  50% { opacity: 1; transform: rotate(180deg); }
+}
+
+.morning-greeting {
+  position: relative;
+  z-index: 1;
+}
+
+.morning-greeting h2 {
+  font-family: 'Cinzel', serif;
+  font-size: 1.75rem;
+  color: var(--mode-text-primary);
+  margin: 0 0 8px;
+}
+
+.morning-greeting p {
+  color: var(--mode-text-secondary);
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* Morning reading plan card */
+.morning-plan-card {
+  background: var(--mode-card-bg);
+  border: 1px solid var(--mode-border-color);
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: var(--mode-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+.morning-plan-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #e8b86a, #f5e6c8, #e8b86a);
+}
+
+.morning-plan-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.morning-plan-title {
+  font-family: 'Cinzel', serif;
+  font-size: 1.25rem;
+  color: var(--mode-text-primary);
+  margin: 0;
+}
+
+.morning-plan-day {
+  background: var(--mode-accent);
+  color: #1a0f00;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .morning-plan-day {
+  background: var(--mode-accent);
+  color: #1a0f00;
+}
+
+.morning-plan-readings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.morning-reading {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px;
+  background: var(--mode-bg-tertiary);
+  border-radius: 12px;
+  border: 1px solid var(--mode-border-color);
+  transition: all 0.2s ease;
+}
+
+.morning-reading:hover {
+  transform: translateX(4px);
+  box-shadow: var(--mode-shadow);
+  border-color: var(--mode-accent);
+}
+
+.morning-reading-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  color: var(--mode-accent-contrast);
+  flex-shrink: 0;
+}
+
+.morning-reading-icon.psalm { background: linear-gradient(135deg, #e8b86a, #c9923a); }
+.morning-reading-icon.gospel { background: linear-gradient(135deg, #c9923a, #9a6a1e); }
+.morning-reading-icon.devotional { background: linear-gradient(135deg, #6b3f12, #8a7256); }
+
+.morning-reading-content { flex: 1; min-width: 0; }
+
+.morning-reading-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mode-text-muted);
+  margin-bottom: 4px;
+}
+
+.morning-reading-reference {
+  font-family: 'Cinzel', serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--mode-text-primary);
+  margin-bottom: 8px;
+}
+
+.morning-reading-text {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--mode-text-secondary);
+  margin: 0;
+}
+
+.morning-reading-action {
+  margin-left: auto;
+  padding: 8px 16px;
+  background: var(--mode-accent);
+  color: var(--mode-accent-contrast);
+  border: none;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.morning-reading-action:hover {
+  background: var(--mode-accent-dark);
+  transform: scale(1.02);
+}
+
+/* Morning prayer prompt */
+.morning-prayer-prompt {
+  background: linear-gradient(135deg, rgba(232, 184, 106, 0.1), rgba(255, 213, 79, 0.1));
+  border: 1px solid rgba(232, 184, 106, 0.3);
+  border-radius: 16px;
+  padding: 20px;
+  margin-top: 20px;
+}
+
+.morning-prayer-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Cinzel', serif;
+  font-size: 1.1rem;
+  color: var(--mode-text-primary);
+  margin: 0 0 12px;
+}
+
+.morning-prayer-title i {
+  color: var(--mode-accent);
+  font-size: 1.25rem;
+}
+
+.morning-prayer-question {
+  font-size: 1rem;
+  color: var(--mode-text-secondary);
+  line-height: 1.7;
+  margin: 0 0 16px;
+}
+
+.morning-prayer-input {
+  width: 100%;
+  min-height: 80px;
+  padding: 12px 16px;
+  border: 1px solid var(--mode-border-color);
+  border-radius: 12px;
+  background: var(--mode-card-bg);
+  color: var(--mode-text-primary);
+  font-family: 'Crimson Text', serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  resize: vertical;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.morning-prayer-input:focus {
+  outline: none;
+  border-color: var(--mode-accent);
+  box-shadow: 0 0 0 3px rgba(232, 184, 106, 0.2);
+}
+
+.morning-prayer-input::placeholder {
+  color: var(--mode-text-muted);
+}
+
+/* Morning verse of the day highlight */
+.morning-verse-highlight {
+  background: linear-gradient(135deg, rgba(232, 184, 106, 0.15), rgba(255, 213, 79, 0.15));
+  border: 1px solid rgba(232, 184, 106, 0.4);
+  border-radius: 16px;
+  padding: 24px;
+  text-align: center;
+  margin-bottom: 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+.morning-verse-highlight::before {
+  content: '☀';
+  position: absolute;
+  top: -20px;
+  right: -20px;
+  font-size: 80px;
+  opacity: 0.05;
+  pointer-events: none;
+}
+
+.morning-verse-text {
+  font-family: 'Crimson Text', serif;
+  font-size: 1.25rem;
+  line-height: 1.8;
+  color: var(--mode-text-primary);
+  margin: 0 0 12px;
+  font-style: italic;
+}
+
+.morning-verse-ref {
+  font-family: 'Cinzel', serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--mode-accent-dark);
+  margin: 0;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .morning-greeting h2 { font-size: 1.5rem; }
+  .morning-plan-card { padding: 16px; }
+  .morning-reading { flex-direction: column; gap: 12px; }
+  .morning-reading-action { width: 100%; text-align: center; }
+  .morning-verse-text { font-size: 1.1rem; }
+}
+
+@media (max-width: 480px) {
+  .morning-banner { padding: 16px; }
+  .morning-greeting h2 { font-size: 1.25rem; }
+  .morning-plan-title { font-size: 1.1rem; }
+  .morning-verse-highlight { padding: 16px; }
+  .morning-verse-text { font-size: 1rem; }
+}

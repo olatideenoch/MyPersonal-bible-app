@@ -1,0 +1,33 @@
+<details id="reader-style" class="mb-3"><summary>My Bible style</summary><div class="rs-grid"><label>Background <select data-style="paper"><option value="">App theme</option><option value="sepia">Sepia</option><option value="sage">Sage</option><option value="night">Night blue</option><option value="rose">Rose</option></select></label><label>Typeface <select data-style="font"><option value="">App default</option><option value="serif">Book serif</option><option value="sans">Clean sans</option></select></label><label>Line spacing <select data-style="space"><option value="">Normal</option><option value="wide">Relaxed</option></select></label><label>Layout <select data-style="layout"><option value="">Verse by verse</option><option value="para">Paragraph (hides verse buttons)</option></select></label><label>Headings <select data-style="headings"><option value="">Show</option><option value="off">Hide</option></select></label><label>Verse numbers <select data-style="numbers"><option value="">Show</option><option value="off">Hide</option></select></label></div></details>
+<style>
+.rs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem;padding:.75rem 0}
+.rs-grid select{display:block;width:100%;padding:.4rem;border-radius:8px;background:transparent;color:inherit;border:1px solid currentColor}
+.rs-grid option{color:#000;background:#fff}
+#versesContainer[data-paper="sepia"]{background:#f4ecd8;color:#3f3020}#versesContainer[data-paper="sage"]{background:#e4ece0;color:#1f2e22}#versesContainer[data-paper="night"]{background:#101a2c;color:#dbe4f3}#versesContainer[data-paper="rose"]{background:#f8e9ea;color:#3d2329}
+#versesContainer[data-paper]:not([data-paper=""]){border-radius:12px;padding:.5rem}
+#versesContainer[data-paper]:not([data-paper=""]) :is(.verse-item,.verse-text,.verse-number,.verse-heading){color:inherit}
+#versesContainer[data-paper]:not([data-paper=""]) .verse-item:not([class*="hl-"]){background:transparent}
+#versesContainer[data-font="serif"] .verse-text{font-family:Georgia,"Times New Roman",serif}
+#versesContainer[data-font="sans"] .verse-text{font-family:system-ui,Arial,sans-serif}
+#versesContainer[data-space="wide"] .verse-text{line-height:2.2}
+#versesContainer[data-layout="para"]{display:block}
+#versesContainer[data-layout="para"] :is(.verse-item,.verse-content){display:inline;padding:0;border:0;margin:0}
+#versesContainer[data-layout="para"] .verse-item > :not(.verse-content){display:none}
+#versesContainer[data-headings="off"] .verse-heading,#versesContainer[data-numbers="off"] .verse-number{display:none}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var key = 'bibleReaderStyle', box = document.getElementById('versesContainer'), style = {};
+  try { style = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
+  document.querySelectorAll('#reader-style select').forEach(function (s) {
+    var name = s.dataset.style;
+    s.value = style[name] || '';
+    if (s.selectedIndex < 0) s.value = '';
+    box.dataset[name] = s.value;
+    s.onchange = function () {
+      style[name] = box.dataset[name] = s.value;
+      try { localStorage.setItem(key, JSON.stringify(style)); } catch (e) {}
+    };
+  });
+});
+</script>

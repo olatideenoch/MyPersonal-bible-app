@@ -69,10 +69,16 @@ def api_push_subscribe():
 
     endpoint = sub.get('endpoint')
     with PUSH_SUBS_LOCK:
-        subs = [s for s in _load_push_subs() if s.get('endpoint') != endpoint]
+        every = _load_push_subs()
+        old = next((s for s in every if s.get('endpoint') == endpoint), {})
+        hour = body.get('hour', old.get('hour', 6))
+        hour = hour if isinstance(hour, int) and 0 <= hour <= 23 else 6
+        subs = [s for s in every if s.get('endpoint') != endpoint]
         if enabled:
             subs.append({
                 'endpoint': endpoint,
+                'hour': hour,
+                'last_sent': old.get('last_sent'),
                 'keys': {'p256dh': sub['keys']['p256dh'], 'auth': sub['keys']['auth']},
                 'expirationTime': sub.get('expirationTime'),
                 'subscribed_at': dt.datetime.now().isoformat(),
@@ -98,6 +104,20 @@ def api_push_send():
     subs = _load_push_subs()
     if not subs:
         return jsonify({'sent': 0, 'failed': 0, 'removed': 0, 'message': 'No subscribers yet'})
+
+    # Hourly cron (?scheduled=1): only people whose chosen hour (UTC) has come
+    # and who have had nothing today.
+    if request.args.get('scheduled'):
+        now = dt.datetime.now(dt.timezone.utc)
+        today = now.date().isoformat()
+        with PUSH_SUBS_LOCK:
+            every = _load_push_subs()
+            subs = [s for s in every if s.get('hour', 6) <= now.hour and s.get('last_sent') != today]
+            for s in subs:
+                s['last_sent'] = today
+            _save_push_subs(every)
+        if not subs:
+            return jsonify({'sent': 0, 'failed': 0, 'removed': 0, 'message': 'Nobody is due'})
 
     try:
         from pywebpush import webpush, WebPushException

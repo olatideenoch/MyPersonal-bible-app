@@ -1,4 +1,6 @@
 """Account: Google OAuth, data sync, streaks, Bible-in-a-Year, profile, export."""
+import secrets
+from app.services.storage import user_lock
 from flask import Blueprint, jsonify, redirect, render_template, request, send_file, session, url_for
 
 import datetime as dt
@@ -116,6 +118,11 @@ def sync_data():
 
     server_data = load_user_sync_data(user_id)
 
+    # The account was erased since this device last synced: it must clear its
+    # own copy instead of uploading it again.
+    if server_data.get('wiped') and data.get('wiped') != server_data['wiped']:
+        return jsonify({'success': False, 'wipe': server_data['wiped']})
+
     if data.get('sync_v') == 2:
         known_id = data.get('server_id')
         # The device built its delta against a different copy than the one we
@@ -135,6 +142,19 @@ def sync_data():
         return jsonify(resp)
     else:
         return jsonify({'error': 'Failed to save data'}), 500
+
+@bp.route('/api/user/delete-data', methods=['POST'])
+def delete_my_data():
+    if 'user' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    if (request.get_json(silent=True) or {}).get('confirm') != 'DELETE':
+        return jsonify({'error': 'Confirmation required'}), 400
+    user_id = session['user']['id']
+    marker = secrets.token_hex(16)
+    with user_lock(user_id):
+        if not save_user_sync_data(user_id, {'wiped': marker}):
+            return jsonify({'error': 'Failed to delete'}), 500
+    return jsonify({'success': True, 'wipe': marker})
 
 @bp.route('/api/sync', methods=['GET'])
 def get_sync_data():

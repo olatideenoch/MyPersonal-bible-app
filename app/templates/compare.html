@@ -254,14 +254,21 @@
                         currentChapter = data.chapter;
                         document.getElementById('compareHeading').textContent = data.book + ' ' + data.chapter;
                         const a = data.versions[0], b = data.versions[1];
-                        document.getElementById('col1Title').textContent = a.name;
-                        document.getElementById('col2Title').textContent = b.name;
-                        const maxV = Math.max(a.verses.length, b.verses.length);
-                        let html1 = '', html2 = '';
-                        for (let i = 0; i < maxV; i++) {
-                            if (a.verses[i]) html1 += verseRow(a.verses[i]);
-                            if (b.verses[i]) html2 += verseRow(b.verses[i]);
-                        }
+                        const label = function (side) {
+                            const sub = side.verses.length && side.verses[0].source_version === 'en-kjv';
+                            return sub ? 'King James Version (' + side.name + ' is unavailable)' : side.name;
+                        };
+                        document.getElementById('col1Title').textContent = label(a);
+                        document.getElementById('col2Title').textContent = label(b);
+                        const numbers = Array.from(new Set(a.verses.concat(b.verses).map(function (v) { return Number(v.verse); })))
+                            .sort(function (x, y) { return x - y; });
+                        const column = function (side) {
+                            const byNumber = new Map(side.verses.map(function (v) { return [Number(v.verse), v]; }));
+                            return numbers.map(function (n) {
+                                return verseRow(byNumber.get(n) || { verse: n, text: '<em>Not shown as a separate verse in this version.</em>' });
+                            }).join('');
+                        };
+                        let html1 = column(a), html2 = column(b);
                         if (!a.verses.length) html1 = '<p class="text-center text-muted p-3">This version could not be loaded.</p>';
                         if (!b.verses.length) html2 = '<p class="text-center text-muted p-3">This version could not be loaded.</p>';
                         document.getElementById('col1Body').innerHTML = html1;

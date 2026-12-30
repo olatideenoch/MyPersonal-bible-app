@@ -1,0 +1,91 @@
+<section id="my-walk" class="py-4" aria-labelledby="walk-title">
+  <div class="container" style="max-width:720px">
+    <h2 id="walk-title">Your walk</h2>
+    <p>Choose where you are. You can switch at any time.</p>
+    <div class="walk-choices">
+      <button type="button" data-path="new">I'm new to faith</button>
+      <button type="button" data-path="deep">I want to go deeper</button>
+    </div>
+    <div id="walk-body" hidden>
+      <p id="walk-progress" aria-live="polite"></p>
+      <h3 id="walk-theme"></h3>
+      <a id="walk-read"></a>
+      <p id="walk-question"></p>
+      <label for="walk-note">Your reflection or prayer</label>
+      <textarea id="walk-note" rows="3" maxlength="2000"></textarea>
+      <button type="button" id="walk-save">Save to prayer journal</button>
+      <p role="status"><span id="walk-status"></span> <a href="/prayer-journal">Open prayer journal</a></p>
+      <button type="button" id="walk-done">Mark as read</button>
+    </div>
+  </div>
+</section>
+<style>
+#my-walk button,#walk-read{border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;padding:.55rem 1rem;margin:0 .5rem .5rem 0;display:inline-block;text-decoration:none}
+#my-walk button[aria-pressed="true"]{border-width:3px;font-weight:700}
+#walk-note{display:block;width:100%;margin:.25rem 0 .5rem;padding:.6rem;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit}
+#my-walk a{color:inherit}
+#walk-body{border-left:4px solid currentColor;padding-left:1rem;margin-top:1rem}
+</style>
+<script>
+(function () {
+  var paths = {
+    new: [["God loves you","john",3,"What does this say God did for you?"],
+          ["Peace with God","romans",5,"Where do you need peace today?"],
+          ["A fresh start","2-corinthians",5,"What old thing can you let go of?"],
+          ["Learning to pray","matthew",6,"Write one honest sentence to God."],
+          ["Staying close","john",15,"What helps you remain close to Him?"],
+          ["Forgiveness","1-john",1,"Is there anything to confess or forgive?"],
+          ["Walking together","hebrews",10,"Who can walk this road with you?"]],
+    deep: [["No condemnation","romans",8,"Which promise do you resist believing?"],
+           ["The faithful","hebrews",11,"Where is faith costing you something?"],
+           ["The mind of Christ","philippians",2,"Whom can you put first this week?"],
+           ["The suffering servant","isaiah",53,"Which line points you to Jesus, and how?"],
+           ["Searched and known","psalms",139,"What would you ask God to search?"],
+           ["The high priestly prayer","john",17,"What does Jesus ask for you?"],
+           ["Armour of God","ephesians",6,"Which piece have you neglected?"]]
+  };
+  var key = 'bibleMyWalk', state = {path: null, done: {new: 0, deep: 0}};
+  try { state = Object.assign(state, JSON.parse(localStorage.getItem(key)) || {}); } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+  var choices = document.querySelectorAll('#my-walk [data-path]');
+  function save() { try { localStorage.setItem(key, JSON.stringify(state)); } catch (e) {} }
+  var drafts = {}, current = null;
+  function show() {
+    choices.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.path === state.path); });
+    var list = paths[state.path];
+    if (!list) return;
+    var n = state.done[state.path] || 0, item = list[n % list.length];
+    $('walk-body').hidden = false;
+    var id = state.path + (n % list.length);
+    if (id !== current) {
+      if (current) drafts[current] = $('walk-note').value;
+      current = id;
+      $('walk-note').value = drafts[id] || '';
+      $('walk-status').textContent = '';
+    }
+    $('walk-progress').textContent = 'Reading ' + (n % list.length + 1) + ' of ' + list.length;
+    $('walk-theme').textContent = item[0];
+    var name = item[1].split('-').map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(' ');
+    $('walk-read').textContent = 'Read ' + name + ' ' + item[2];
+    $('walk-read').href = '/books/' + item[1] + '?chapter=' + item[2];
+    $('walk-question').textContent = item[3];
+  }
+  choices.forEach(function (b) { b.onclick = function () { state.path = b.dataset.path; save(); show(); }; });
+  $('walk-done').onclick = function () { state.done[state.path] = (state.done[state.path] || 0) + 1; save(); show(); };
+  $('walk-save').onclick = function () {
+    var text = $('walk-note').value.trim();
+    if (!text) { $('walk-status').textContent = 'Write something first.'; return; }
+    var now = new Date().toISOString();
+    var heading = $('walk-theme').textContent + ' (' + $('walk-read').textContent.replace('Read ', '') + ')';
+    try {
+      var list = JSON.parse(localStorage.getItem('biblePrayers') || '[]');
+      list.unshift({ id: 'p' + Date.now() + '-' + Math.floor(Math.random() * 1000), text: heading + ': ' + text,
+                     created_at: now, updated_at: now, answered: false, answered_at: null });
+      localStorage.setItem('biblePrayers', JSON.stringify(list));
+      $('walk-note').value = '';
+      $('walk-status').textContent = 'Saved.';
+    } catch (e) { $('walk-status').textContent = 'Could not save. Copy your text and try again.'; }
+  };
+  show();
+})();
+</script>

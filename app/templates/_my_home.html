@@ -1,0 +1,162 @@
+<section id="my-home" class="py-4"><div class="container" style="max-width:720px">
+  <h2>Welcome{% if user and user.name %}, {{ user.name.split()[0] }}{% endif %}</h2>
+  <p id="mh-plan" hidden><span></span> <a href="/reading-plans">Continue plan</a></p>
+  <label for="mh-mood">How are you today?</label>
+  <select id="mh-mood"><option value="">Choose one</option></select>
+  <div id="mh-care" hidden><p id="mh-refs"></p>
+    <textarea id="mh-text" rows="3" maxlength="2000" aria-label="Your prayer" placeholder="Write a prayer"></textarea>
+    <button type="button" id="mh-save">Save to prayer journal</button> <span id="mh-status" role="status"></span></div>
+  <div id="mh-past" hidden><h3>From your past</h3><p id="mh-when"></p><blockquote id="mh-quote"></blockquote></div>
+  <details id="mh-answered" hidden><summary>Answered prayers</summary><ul></ul></details>
+  <details><summary>Make this home yours</summary>
+    <p>Preset: <button type="button" data-preset="morning">Morning</button> <button type="button" data-preset="night">Night</button></p>
+    <p><label>Accent colour <select id="mh-accent"><option value="">Theme</option><option value="#8a5cf6">Violet</option><option value="#2f855a">Green</option><option value="#2b6cb0">Blue</option><option value="#c05621">Amber</option></select></label></p>
+    <p><label>Remind me at <select id="mh-hour"><option value="">Choose a time</option></select></label> <span id="mh-hour-status" role="status"></span></p>
+    <p>Show on this page:</p><div id="mh-show"></div>
+    <button type="button" id="mh-delete">Delete all my data</button> <span id="mh-delete-status" role="status"></span>
+    <button type="button" id="mh-export">Download my prayers, notes and bookmarks</button>
+  </details>
+</div></section>
+<style>
+#my-home select,#my-home button,#my-home textarea{background:transparent;color:inherit;border:1px solid currentColor;border-radius:8px;padding:.45rem .75rem;margin:.25rem 0;max-width:100%}
+#my-home textarea{display:block;width:100%}
+#my-home option{color:#000;background:#fff}
+#my-home a{color:inherit}
+#my-home .container,#my-walk .container{padding-left:1rem;padding-right:1rem}
+#my-home button:disabled{opacity:.4}
+#mh-show div{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+</style>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function read(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  var moods = { Anxious: [['philippians',4],['psalms',94],['matthew',6]], Grateful: [['psalms',100],['psalms',103],['1-thessalonians',5]],
+    Grieving: [['psalms',34],['john',11],['revelation',21]], Tempted: [['1-corinthians',10],['james',1],['hebrews',4]],
+    Weary: [['matthew',11],['isaiah',40],['psalms',23]] };
+  Object.keys(moods).forEach(function (m) { $('mh-mood').add(new Option(m, m)); });
+  $('mh-mood').onchange = function () {
+    var list = moods[this.value]; $('mh-care').hidden = !list; $('mh-refs').textContent = ''; $('mh-status').textContent = '';
+    (list || []).forEach(function (r) {
+      var a = document.createElement('a');
+      a.href = '/books/' + r[0] + '?chapter=' + r[1];
+      a.textContent = r[0].replace(/-/g, ' ').replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }) + ' ' + r[1];
+      $('mh-refs').append(a, document.createTextNode('\u2003'));
+    });
+  };
+  function past() {
+    var all = [];
+    [['bibleBookmarks','You bookmarked'],['bibleNotes','You noted'],['biblePrayers','You wrote']].forEach(function (s) {
+      read(s[0], []).forEach(function (x) {
+        var t = Date.parse(x.timestamp || x.created_at);
+        if (x.text && t && Date.now() - t > 6048e5) all.push({ t: t, label: s[1], ref: x.reference || '', text: x.text });
+      });
+    });
+    if (!all.length) return;
+    var x = all[Math.floor(Date.now() / 864e5) % all.length];
+    $('mh-past').hidden = false;
+    $('mh-when').textContent = x.label + ' this on ' + new Date(x.t).toLocaleDateString() + (x.ref ? ' (' + x.ref + ')' : '');
+    $('mh-quote').textContent = x.text;
+  }
+  function answered() {
+    var done = read('biblePrayers', []).filter(function (p) { return p.answered; })
+      .sort(function (a, b) { return String(b.answered_at).localeCompare(String(a.answered_at)); });
+    $('mh-answered').hidden = !done.length;
+    var ul = $('mh-answered').querySelector('ul'); ul.textContent = '';
+    done.slice(0, 10).forEach(function (p) {
+      var li = document.createElement('li');
+      li.textContent = String(p.answered_at || '').slice(0, 10) + ': ' + p.text; ul.append(li);
+    });
+  }
+  $('mh-save').onclick = function () {
+    var text = $('mh-text').value.trim(), now = new Date().toISOString(), list = read('biblePrayers', []);
+    if (!text) { $('mh-status').textContent = 'Write something first.'; return; }
+    list.unshift({ id: 'p' + Date.now(), text: $('mh-mood').value + ': ' + text, created_at: now, updated_at: now, answered: false, answered_at: null });
+    if (write('biblePrayers', list)) { $('mh-text').value = ''; $('mh-status').textContent = 'Saved.'; }
+    else $('mh-status').textContent = 'Could not save. Copy your text and try again.';
+  };
+  $('mh-export').onclick = function () {
+    var data = { prayers: read('biblePrayers', []), notes: read('bibleNotes', []), bookmarks: read('bibleBookmarks', []) };
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.download = 'my-bible-data.json'; a.click();
+  };
+  var home = read('bibleHome', {}); home.hidden = home.hidden || [];
+  $('mh-accent').value = home.accent || '';
+  $('mh-accent').onchange = function () {
+    home.accent = this.value; write('bibleHome', home);
+    if (this.value) document.documentElement.style.setProperty('--accent-primary', this.value);
+    else document.documentElement.style.removeProperty('--accent-primary');
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    var names = { daily: 'Daily verse', 'continue-home': 'Continue reading', 'my-walk': 'Your walk', 'bible-year-promo': 'Bible in a Year', 'study-tools': 'Study tools' };
+    var ids = Object.keys(names).filter($);
+    var order = (home.order || []).filter(function (id) { return ids.indexOf(id) >= 0; });
+    ids.forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); });
+    function place() { var end = $('search'); if (end) order.forEach(function (id) { end.parentNode.insertBefore($(id), end); }); }
+    function list() {
+      $('mh-show').textContent = '';
+      order.forEach(function (id, n) {
+        var row = document.createElement('div'), label = document.createElement('label'), box = document.createElement('input'), up = document.createElement('button');
+        box.type = 'checkbox'; box.checked = home.hidden.indexOf(id) < 0;
+        function apply() { $(id).style.setProperty('display', box.checked ? '' : 'none', box.checked ? '' : 'important'); }
+        box.onchange = function () {
+          home.hidden = home.hidden.filter(function (x) { return x !== id; });
+          if (!box.checked) home.hidden.push(id);
+          write('bibleHome', home); apply();
+        };
+        up.type = 'button'; up.textContent = 'Move up'; up.disabled = n === 0; up.setAttribute('aria-label', 'Move ' + names[id] + ' up');
+        up.onclick = function () {
+          order.splice(n, 1); order.splice(n - 1, 0, id);
+          home.order = order; write('bibleHome', home); place(); list();
+        };
+        label.append(box, ' ' + names[id]); row.append(label, up); $('mh-show').append(row); apply();
+      });
+    }
+    if (home.order) place();
+    list();
+  });
+  for (var i = 0; i < 24; i++) $('mh-hour').add(new Option((i < 10 ? '0' : '') + i + ':00', i));
+  $('mh-hour').onchange = function () {
+    if (this.value === '') return;
+    var d = new Date(); d.setHours(Number(this.value), 0, 0, 0);
+    var hour = d.getUTCHours() + (d.getUTCMinutes() ? 1 : 0), say = function (t) { $('mh-hour-status').textContent = t; };
+    if (!('serviceWorker' in navigator)) return say('This browser does not support reminders.');
+    navigator.serviceWorker.getRegistration().then(function (r) { return r && r.pushManager.getSubscription(); }).then(function (sub) {
+      if (!sub) return say('Turn on the daily reminder first, then choose a time.');
+      return fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: sub.toJSON(), enabled: true, hour: hour % 24 }) })
+        .then(function (res) { say(res.ok ? 'Saved.' : 'Could not save. Try again.'); });
+    }).catch(function () { say('Could not save. Try again.'); });
+  };
+  var armed = false;
+  $('mh-delete').onclick = function () {
+    if (!armed) { armed = true; this.textContent = 'Press again to erase everything, for good'; return; }
+    fetch('/api/user/delete-data', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"confirm":"DELETE"}' })
+      .then(function (res) {
+        if (res.status === 401) return window.MPBWipe();
+        if (!res.ok) throw new Error();
+        return res.json().then(function (d) { window.MPBWipe(d.wipe); });
+      }).catch(function () { $('mh-delete-status').textContent = 'Could not delete. Try again.'; });
+  };
+  var titles = {{ plan_titles | default({}) | tojson }}, plans = read('biblePlans', {});
+  var active = Object.keys(plans).filter(function (id) { return titles[id] && (plans[id].completed_days || []).length; })[0];
+  if (active) {
+    $('mh-plan').hidden = false;
+    $('mh-plan').querySelector('span').textContent = titles[active] + ': ' + plans[active].completed_days.length + ' days done.';
+  }
+  // Morning and Night set light or dark, the reader background and the accent together.
+  document.querySelectorAll('#my-home [data-preset]').forEach(function (b) {
+    b.onclick = function () {
+      var night = b.dataset.preset === 'night', theme = night ? 'dark' : 'light', style = read('bibleReaderStyle', {});
+      style.paper = night ? 'night' : 'sepia';
+      write('bibleReaderStyle', style);
+      try { localStorage.setItem('bibleAppTheme', theme); } catch (e) {}
+      document.documentElement.setAttribute('data-theme', theme);
+      $('mh-accent').value = night ? '#2b6cb0' : '#c05621';
+      $('mh-accent').onchange();
+    };
+  });
+  past(); answered();
+})();
+</script>

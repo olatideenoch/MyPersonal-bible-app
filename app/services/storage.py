@@ -95,12 +95,27 @@ def locked_user_route(fn):
     return wrapper
 
 
+def _cipher():
+    key = os.environ.get("DATA_ENCRYPTION_KEY")
+    if not key:
+        return None
+    from cryptography.fernet import Fernet
+    return Fernet(key)
+
+
 def load_user_sync_data(user_id: str) -> dict:
     sync_file = get_user_sync_file(user_id)
     if sync_file.exists():
+        raw = sync_file.read_bytes()
+        if raw.startswith(b"enc:"):
+            # Fail loudly: returning empty data here would let the next save
+            # overwrite everything when the key is missing or wrong.
+            cipher = _cipher()
+            if cipher is None:
+                raise RuntimeError("DATA_ENCRYPTION_KEY is needed to read user data")
+            return json.loads(cipher.decrypt(raw[4:]))
         try:
-            with open(sync_file, 'r', encoding='utf-8') as f:
-                return json.load(f)
+            return json.loads(raw.decode('utf-8'))
         except Exception as e:
             print(f"Error loading sync data: {e}")
     return {
@@ -146,8 +161,11 @@ def save_user_sync_data(user_id: str, data: dict) -> bool:
         except (TypeError, ValueError):
             data["rev"] = 1
         tmp = sync_file.with_suffix(f".json.{os.getpid()}.{threading.get_ident()}.tmp")
-        with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=2)
+        blob = json.dumps(data, ensure_ascii=False).encode('utf-8')
+        if _cipher():
+            blob = b"enc:" + _cipher().encrypt(blob)
+        with open(tmp, 'wb') as fh:
+            fh.write(blob)
         os.replace(tmp, sync_file)
         return True
     except Exception as e:
@@ -399,11 +417,34 @@ def merge_sync_data(local_data: dict, server_data: dict) -> dict:
     palette = local_data.get("palette") or server_data.get("palette")
     merged["palette"] = palette if palette in VALID_PALETTES else None
 
+    merged["walk"] = merge_walk(local_data.get("walk"), server_data.get("walk"))
+
+    merged["reader_style"] = local_data.get("reader_style") or server_data.get("reader_style")
+
+    merged["home"] = local_data.get("home") or server_data.get("home")
+
     # Never drop data the merge doesn't know about (server_id, rev, last_sync...)
     for k, v in server_data.items():
         merged.setdefault(k, v)
 
     return merged
+
+
+def merge_walk(local, server):
+    """"Your walk" (a JSON string): the newest path choice wins, and each
+    path keeps its furthest progress so no device can move it backwards."""
+    def read(raw):
+        try:
+            data = json.loads(raw)
+            done = data.get("done") or {}
+            return data.get("path"), {p: max(0, int(done.get(p, 0))) for p in ("new", "deep")}
+        except (TypeError, ValueError, AttributeError):
+            return None
+    a, b = read(local), read(server)
+    if not a or not b:
+        return local if a else (server if b else None)
+    path = a[0] if a[0] in ("new", "deep") else b[0]
+    return json.dumps({"path": path, "done": {p: max(a[1][p], b[1][p]) for p in a[1]}})
 
 
 def _item_key(chapter, verse):

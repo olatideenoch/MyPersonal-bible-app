@@ -1,17 +1,36 @@
-name: Daily Verse Reminder
+# Sends the Verse of the Day to everyone who turned on reminders.
+#
+# One-time setup (GitHub repo -> Settings -> Secrets and variables -> Actions):
+#   APP_URL         e.g. https://your-app.onrender.com   (no trailing slash)
+#   APP_PUSH_TOKEN  the same value as APP_PUSH_TOKEN in your server's environment
+#
+# GitHub cron runs in UTC and can start a few minutes late.
+# 06:00 UTC = 07:00 in Nigeria (WAT). Change the hour to suit your readers.
+name: Daily verse reminder
 
 on:
   schedule:
-    - cron: "0 6 * * *"   # 06:00 UTC = 07:00 Lagos time
-  workflow_dispatch:       # also lets you trigger it manually
+    - cron: "5 * * * *"
+  workflow_dispatch:   # lets you press "Run workflow" to test it right now
 
 jobs:
-  send-daily-verse:
+  send:
     runs-on: ubuntu-latest
     steps:
-      - name: Send daily verse push
+      - name: Trigger push notifications
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          APP_PUSH_TOKEN: ${{ secrets.APP_PUSH_TOKEN }}
         run: |
-          curl -fsS --max-time 280 \
-            -X POST \
-            "https://mypersonal-bible-app.onrender.com/api/push/send?token=${{ secrets.APP_PUSH_TOKEN }}" \
-          || echo "Push request failed (app may be asleep or token missing) - will retry tomorrow"
+          if [ -z "$APP_URL" ] || [ -z "$APP_PUSH_TOKEN" ]; then
+            echo "::error::Add the APP_URL and APP_PUSH_TOKEN repository secrets first."
+            exit 1
+          fi
+          # Free hosts sleep when idle: the first request can take ~1 minute to wake
+          # the app, so allow a long timeout and retry a few times.
+          curl --fail-with-body --silent --show-error \
+               --max-time 180 --retry 4 --retry-delay 30 --retry-all-errors \
+               -X POST \
+               -H "Authorization: Bearer $APP_PUSH_TOKEN" \
+               "$APP_URL/api/push/send?scheduled=1" | tee response.json
+          echo

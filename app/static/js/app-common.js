@@ -1,3 +1,22 @@
+// After "Delete all my data", every signed-in device clears its own copy.
+window.MPBWipe = function (marker) {
+    Object.keys(localStorage).forEach(function (k) {
+        if (/^(bible(?!AppTheme|AppPalette)|reading_progress_|mpbSync)/.test(k)) localStorage.removeItem(k);
+    });
+    if (marker) localStorage.setItem('mpbWipe', marker);
+    window.location.reload();
+};
+(function () {
+    var send = window.fetch;
+    window.fetch = function (url) {
+        return send.apply(this, arguments).then(function (res) {
+            if (String(url).indexOf('/api/sync') !== -1) {
+                res.clone().json().then(function (d) { if (d && d.wipe && !d.success) window.MPBWipe(d.wipe); }).catch(function () {});
+            }
+            return res;
+        });
+    };
+})();
 /* ============================================================
    MyPersonal Bible - Shared JS (Study pages & tools)
    Theme, offline service worker, toasts, sync helpers,
@@ -889,7 +908,7 @@
     var SYNC_META_KEY = 'bibleSyncMeta';
 
     // localStorage keys that hold user data (everything else is ignored by the sync hook)
-    var SYNC_KEYS = {
+    var SYNC_KEYS = { bibleMyWalk: 1, bibleReaderStyle: 1, bibleHome: 1,
         bibleBookmarks: 1, bibleHighlights: 1, bibleHighlightColors: 1, bibleHighlightLabels: 1,
         bibleMemoryState: 1, bibleNotes: 1, biblePrayers: 1, biblePlans: 1, bibleCustomPlans: 1,
         bibleQuizStats: 1, bibleReadingLog: 1, biblePreferredVersion: 1, bibleFontSize: 1,
@@ -900,7 +919,8 @@
     var SYNC_CATS = ['bookmarks', 'highlights', 'highlightColors', 'highlightLabels', 'memoryState',
         'notes', 'prayers', 'plans', 'customPlans', 'progress', 'readingLog', 'prefs'];
     var PREF_KEYS = { font_size: 'bibleFontSize', theme: 'bibleAppTheme', palette: 'bibleAppPalette',
-        preferred_version: 'biblePreferredVersion' };
+        preferred_version: 'biblePreferredVersion', walk: 'bibleMyWalk', reader_style: 'bibleReaderStyle', home: 'bibleHome' };
+    try { var accent = JSON.parse(localStorage.getItem('bibleHome') || '{}').accent; if (accent) document.documentElement.style.setProperty('--accent-primary', accent); } catch (e) { /* ignore */ }
 
     var syncInflight = null;
     var syncRerun = false;
@@ -1274,7 +1294,7 @@
             var wire = buildWire(fromItemsMap(diff.add), diff.del, local.quizStats);
             var daily = readingCollectDaily();
             var body = {
-                sync_v: 2,
+                sync_v: 2, wiped: localStorage.getItem('mpbWipe'),
                 server_id: full ? null : serverId,
                 full: full,
                 add: wire.add,
@@ -1402,7 +1422,7 @@
             fetch('/api/sync', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sync_v: 2, server_id: localStorage.getItem(SYNC_SERVER_ID_KEY), full: false,
+                body: JSON.stringify({ sync_v: 2, wiped: localStorage.getItem('mpbWipe'), server_id: localStorage.getItem(SYNC_SERVER_ID_KEY), full: false,
                     add: {}, del: {}, daily: daily.payload, device_id: readingDeviceId(), today: localDay() }),
                 keepalive: true, credentials: 'same-origin'
             }).then(function (r) { if (r.ok) readingMarkPosted(daily.sent); }).catch(function () { /* ignore */ });

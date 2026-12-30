@@ -3,8 +3,12 @@
 Sources: API.Bible (premium), bible-api.com (public domain),
 getbible.net v2 (French) and the bundled local data (Yoruba).
 """
+import gzip
 import html
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
 
 import requests
 
@@ -36,7 +40,7 @@ def fetch_chapter_bibleapi(book_name: str, chapter: int, version_id: str = "en-k
         if resp.status_code != 200:
             if translation != "kjv":
                 print(f"Translation {translation} unavailable for {ref}; falling back to KJV")
-                return fetch_chapter_bibleapi(book_name, chapter, "en-kjv")
+                return _as_kjv(fetch_chapter_bibleapi(book_name, chapter, "en-kjv"))
             print(f"Bible API error for {ref}: {resp.status_code}")
             return [], ""
 
@@ -53,6 +57,8 @@ def fetch_chapter_bibleapi(book_name: str, chapter: int, version_id: str = "en-k
             })
 
         verses = dedupe_verses(verses)
+        if translation == "kjv" and version_id != "en-kjv":
+            _as_kjv((verses, ""))
 
         # Guard against partial chapter data from the API (e.g. Obadiah is
         # served as a single verse). The bundled KJV has the full, verified
@@ -66,7 +72,8 @@ def fetch_chapter_bibleapi(book_name: str, chapter: int, version_id: str = "en-k
                     if full_count > len(verses):
                         print(f"Bible API returned partial data for {book_name} {chapter} "
                               f"({len(verses)}/{full_count} verses); using bundled KJV")
-                        return fetch_chapter_local(book_name, chapter, "kjv")
+                        result = fetch_chapter_local(book_name, chapter, "kjv")
+                        return result if version_id == "en-kjv" else _as_kjv(result)
             except Exception as e:
                 print(f"Partial-chapter guard error: {e}")
 
@@ -78,10 +85,18 @@ def fetch_chapter_bibleapi(book_name: str, chapter: int, version_id: str = "en-k
         print(f"Bible API error: {e}")
         return [], ""
 
+# Paragraph styles that are titles, not Scripture: section and major headings,
+# cross-reference lines, psalm titles, speaker labels and acrostic letters.
+TITLE_PARAGRAPHS = re.compile(
+    r'<p[^>]*class="(?:s\d?|ms\d?|mt\d?|mr|sr|r|d|sp|qa)"[^>]*>.*?</p>', re.S)
+
+
 def parse_api_bible_verses(content: str, book_name: str, chapter: int) -> list:
     """Extract verse-level text from API.Bible's HTML chapter content."""
     if not content:
         return []
+
+    content = TITLE_PARAGRAPHS.sub(" ", content).replace("¶", " ")
 
     pattern = re.compile(
         r'<span[^>]*data-number="(\d+)"[^>]*>(.*?)</span>(.*?)(?=<span[^>]*data-number=|$)',
@@ -139,7 +154,8 @@ def fetch_chapter_apibible(book_name: str, chapter: int, version_id: str) -> tup
         chapter_ref = f"{book_code}.{chapter}"
         url = f"{api_base}/bibles/{version_code}/chapters/{chapter_ref}"
 
-        resp = requests.get(url, headers=headers, timeout=10)
+        resp = requests.get(url, headers=headers, timeout=10,
+                            params={"include-titles": "false", "include-notes": "false"})
 
         if resp.status_code != 200:
             print(f"API.Bible error: {resp.status_code} - {resp.text[:200]}")
@@ -244,13 +260,57 @@ def fetch_chapter_local(book_name: str, chapter: int, data_source: str = "yoruba
     chapter_text = " ".join(v["text"] for v in verses)
     return verses, chapter_text
 
+def _as_kjv(result: tuple) -> tuple:
+    """Flag KJV text served in place of the requested version."""
+    for v in result[0]:
+        v["source_version"] = "en-kjv"
+    return result
+
+
 def fetch_chapter_bibleapi_smart(book_name: str, chapter: int, version_id: str) -> tuple:
+    """Fetch a chapter. Never passes KJV off as another translation, and
+    English readers get the bundled KJV (flagged) if every source fails."""
+    verses, text = _fetch_from_source(book_name, chapter, version_id)
+    if not verses and version_id.startswith("en"):
+        result = fetch_chapter_local(book_name, chapter, "kjv")
+        return result if version_id == "en-kjv" else _as_kjv(result)
+    return verses, text
+
+
+OFFLINE_VERSIONS = {"en-web": "web", "en-asv": "asv", "en-bbe": "bbe",
+                    "en-darby": "darby", "en-dra": "dra"}
+
+
+@lru_cache(maxsize=None)
+def _offline_bible(code: str) -> dict:
+    path = Path(__file__).resolve().parent.parent / "static" / "data" / f"{code}.json.gz"
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def fetch_chapter_offline(book_name: str, chapter: int, version_id: str) -> tuple:
+    """Public-domain translations shipped with the app: no network, no rate limit."""
+    if version_id == "en-kjv":
+        return fetch_chapter_local(book_name, chapter, "kjv")
+    rows = _offline_bible(OFFLINE_VERSIONS[version_id]).get(book_name, {}).get(str(chapter), [])
+    title = {"en-bbe": r"^<[^>]*>\s*", "en-darby": r"^\{[^}]*\}\s*"}.get(version_id)
+    if title and book_name == "Psalms":
+        rows = [[n, re.sub(title, "", t)] for n, t in rows]
+        rows = [row for row in rows if row[1]]
+    verses = [{"verse": n, "reference": f"{book_name} {chapter}:{n}", "text": t} for n, t in rows]
+    return verses, " ".join(t for _, t in rows)
+
+
+def _fetch_from_source(book_name: str, chapter: int, version_id: str) -> tuple:
     """
     Smart fetcher with fallback logic.
     API.Bible is tried first for versions mapped to it; getbible.net and the
     bundled local data are used for their versions; everything else falls
     back to Bible-API.com.
     """
+    if version_id == "en-kjv" or version_id in OFFLINE_VERSIONS:
+        return fetch_chapter_offline(book_name, chapter, version_id)
+
     source = get_version_source(version_id)
 
     if source in ("api_bible", "api_bible_secondary"):
