@@ -1,0 +1,111 @@
+<!-- Home page settings (works signed in or out; saved on this device and synced) -->
+<div class="dash-card mh-card-plain" id="home-settings">
+  <h3><i class="fas fa-sliders"></i>Make this app yours</h3>
+  <div class="mh-settings">
+    <div class="mh-setting"><p class="mh-label">Preset</p>
+      <div class="mh-actions"><button type="button" class="mh-btn" data-preset="morning"><i class="fas fa-sun" aria-hidden="true"></i>Morning</button><button type="button" class="mh-btn" data-preset="night"><i class="fas fa-moon" aria-hidden="true"></i>Night</button></div></div>
+    <div class="mh-setting"><p class="mh-label" id="mh-accent-label">Accent colour</p>
+      <div id="mh-accent" class="mh-swatches" role="group" aria-labelledby="mh-accent-label">
+        {% for value, name in [('', 'Theme'), ('#8a5cf6', 'Violet'), ('#2f855a', 'Green'), ('#2b6cb0', 'Blue'), ('#c05621', 'Amber')] %}
+        <button type="button" data-accent="{{ value }}" style="--swatch:{{ value or 'var(--text-muted)' }}" aria-label="{{ name }}" title="{{ name }}"><i class="fas fa-check" aria-hidden="true"></i></button>
+        {% endfor %}
+      </div></div>
+    <div class="mh-setting"><label class="mh-label" for="mh-hour">Remind me at</label>
+      <select id="mh-hour" class="form-select mh-hour"><option value="">Choose a time</option></select><span id="mh-hour-status" class="mh-status" role="status"></span></div>
+    <div class="mh-setting mh-wide"><p class="mh-label">Show on the home page</p><div id="mh-show"></div></div>
+    <div class="mh-setting mh-wide mh-data"><p class="mh-label">{% if user %}Erase your data{% else %}Your data{% endif %}</p>
+      <div class="mh-actions">{% if not user %}<button type="button" id="mh-export" class="mh-btn"><i class="fas fa-download" aria-hidden="true"></i>Download my prayers, notes and bookmarks</button>{% endif %}<button type="button" id="mh-delete" class="mh-btn mh-btn-danger">Delete all my data</button></div>
+      <span id="mh-delete-status" class="mh-status" role="status"></span></div>
+  </div>
+</div>
+{% include "_card_style.html" %}
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function read(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  // Read fresh each time so a change synced from another device is not overwritten.
+  function prefs() { var h = read('bibleHome', {}); h.hidden = h.hidden || []; return h; }
+  function change(key, value) { var h = prefs(); h[key] = value; write('bibleHome', h); }
+
+  var swatches = document.querySelectorAll('#mh-accent button');
+  function paintSwatches(v) { swatches.forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.accent === v); }); }
+  function setAccent(v) {
+    change('accent', v); paintSwatches(v);
+    if (v) document.documentElement.style.setProperty('--accent-primary', v);
+    else document.documentElement.style.removeProperty('--accent-primary');
+  }
+  paintSwatches(prefs().accent || '');
+  swatches.forEach(function (x) { x.onclick = function () { setAccent(x.dataset.accent); }; });
+
+  // Morning and Night set light or dark, the reader background and the accent together.
+  document.querySelectorAll('#home-settings [data-preset]').forEach(function (b) {
+    b.onclick = function () {
+      var night = b.dataset.preset === 'night', theme = night ? 'dark' : 'light', style = read('bibleReaderStyle', {});
+      style.paper = night ? 'night' : 'sepia';
+      write('bibleReaderStyle', style);
+      try { localStorage.setItem('bibleAppTheme', theme); } catch (e) {}
+      document.documentElement.setAttribute('data-theme', theme);
+      ['themeIcon', 'themeIconMobile'].forEach(function (id) { if ($(id)) $(id).className = night ? 'fas fa-sun' : 'fas fa-moon'; });
+      setAccent(night ? '#2b6cb0' : '#c05621');
+    };
+  });
+
+  var names = { daily: 'Daily verse', 'continue-home': 'Continue reading', 'my-walk': 'Your walk', 'bible-year-promo': 'Bible in a Year', 'study-tools': 'Study tools' };
+  function list() {
+    var home = prefs(), order = (home.order || []).filter(function (id) { return names[id]; });
+    Object.keys(names).forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); });
+    $('mh-show').textContent = '';
+    order.forEach(function (id, n) {
+      var row = document.createElement('div'), label = document.createElement('label'), box = document.createElement('input'), up = document.createElement('button');
+      row.className = 'mh-row'; up.className = 'mh-up'; up.type = 'button';
+      box.type = 'checkbox'; box.checked = home.hidden.indexOf(id) < 0;
+      box.onchange = function () {
+        var hidden = prefs().hidden.filter(function (x) { return x !== id; });
+        if (!box.checked) hidden.push(id);
+        change('hidden', hidden); list();
+      };
+      up.innerHTML = '<i class="fas fa-arrow-up" aria-hidden="true"></i>'; up.title = 'Move up';
+      up.disabled = n === 0; up.setAttribute('aria-label', 'Move ' + names[id] + ' up');
+      up.onclick = function () {
+        order.splice(n, 1); order.splice(n - 1, 0, id);
+        change('order', order); list();
+      };
+      label.append(box, ' ' + names[id]); row.append(label, up); $('mh-show').append(row);
+    });
+  }
+  list();
+
+  if ($('mh-export')) $('mh-export').onclick = function () {
+    var data = { prayers: read('biblePrayers', []), notes: read('bibleNotes', []), bookmarks: read('bibleBookmarks', []) };
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.download = 'my-bible-data.json'; a.click();
+  };
+
+  for (var i = 0; i < 24; i++) $('mh-hour').add(new Option((i < 10 ? '0' : '') + i + ':00', i));
+  $('mh-hour').onchange = function () {
+    if (this.value === '') return;
+    var d = new Date(); d.setHours(Number(this.value), 0, 0, 0);
+    var hour = d.getUTCHours() + (d.getUTCMinutes() ? 1 : 0), say = function (t) { $('mh-hour-status').textContent = t; };
+    if (!('serviceWorker' in navigator)) return say('This browser does not support reminders.');
+    navigator.serviceWorker.getRegistration().then(function (r) { return r && r.pushManager.getSubscription(); }).then(function (sub) {
+      if (!sub) return say('Turn on the daily reminder (bell icon) first, then choose a time.');
+      return fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: sub.toJSON(), enabled: true, hour: hour % 24 }) })
+        .then(function (res) { say(res.ok ? 'Saved.' : 'Could not save. Try again.'); });
+    }).catch(function () { say('Could not save. Try again.'); });
+  };
+
+  var armed = false;
+  $('mh-delete').onclick = function () {
+    if (!armed) { armed = true; this.textContent = 'Press again to erase everything, for good'; return; }
+    fetch('/api/user/delete-data', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"confirm":"DELETE"}' })
+      .then(function (res) {
+        if (res.status === 401) return window.MPBWipe();
+        if (!res.ok) throw new Error();
+        return res.json().then(function (d) { window.MPBWipe(d.wipe); });
+      }).catch(function () { $('mh-delete-status').textContent = 'Could not delete. Try again.'; });
+  };
+})();
+</script>

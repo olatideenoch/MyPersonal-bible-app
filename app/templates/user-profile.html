@@ -947,6 +947,7 @@
                 <span style="font-size: 0.85rem;">Sign in with Google</span>
             </a>
         </div>
+        {% include "_home_settings.html" %}
         {% else %}
         <div id="pfLoading" class="text-center py-5">
             <i class="fas fa-spinner fa-spin fa-2x" style="color: var(--accent-text);"></i>
@@ -1091,6 +1092,8 @@
                 </div>
                 <div id="themeOptionStatus" class="small mt-2" aria-live="polite"></div>
             </div>
+
+            {% include "_home_settings.html" %}
 
             <!-- Preferred version -->
             <div class="dash-card">
@@ -1832,6 +1835,7 @@
 
                     loadingEl.style.display = 'none';
                     contentEl.style.display = 'block';
+                    if (location.hash === '#home-settings') document.getElementById('home-settings').scrollIntoView();
 
                     renderStatGrid();
                     renderBibleYear();
