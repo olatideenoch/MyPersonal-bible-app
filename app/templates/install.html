@@ -54,6 +54,7 @@
             --accent-contrast: #ffffff; /* WCAG-safe gold for text/filled-buttons in light mode */
             --border: rgba(201,146,58,0.15);
             --shadow: 0 10px 30px rgba(26,15,0,0.08);
+            --card-bg: #ffffff; --navbar-bg: rgba(250,246,238,0.95); --border-color: rgba(154,106,30,0.3); --text-muted: #6b5a45; --bg-tertiary: #f1e9da;
         }
 
         [data-theme="dark"] {
@@ -67,6 +68,7 @@
             --accent-contrast: #1a0f00; /* unchanged from --accent in dark mode */
             --border: rgba(232,184,106,0.2);
             --shadow: 0 10px 30px rgba(0,0,0,0.3);
+            --card-bg: #2a1a08; --navbar-bg: rgba(26,15,0,0.95); --border-color: rgba(232,184,106,0.3); --text-muted: #bfae8c; --bg-tertiary: #3a2810;
         }
 
         * { transition: background-color 0.3s, border-color 0.3s, color 0.2s; }
@@ -77,6 +79,7 @@
             color: var(--text-primary);
             min-height: 100vh;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
             padding: 2rem 1rem;
@@ -132,7 +135,7 @@
         }
     
         /* Cinzel display headings (matches the landing page identity) */
-        .navbar-brand, .page-header h1, .section-title, .hero h1, h1.display-font {
+        .page-header h1, .section-title, .hero h1, h1.display-font {
             font-family: 'Cinzel', 'Lora', serif !important;
             letter-spacing: 0.02em;
         }
@@ -158,11 +161,8 @@
 <body>
 
     {% include '_welcome_modal.html' %}
-    <button class="theme-toggle-btn help-toggle-btn" data-welcome-open
-            title="Show app features & help"
-            style="position: fixed; top: 16px; right: 16px; z-index: 1050;">
-        <i class="fas fa-question"></i>
-    </button>
+    {% include '_nav.html' %}
+    <div style="height:76px;width:100%;flex:none"></div>
 
     <div class="install-card">
         <div class="text-center mb-4">

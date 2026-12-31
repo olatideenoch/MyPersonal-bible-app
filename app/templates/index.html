@@ -132,51 +132,15 @@
         }
         
         /* Google Sign-In Button Styling */
-        .google-signin-btn {
-            background: transparent;
-            border: 1px solid var(--border-color);
-            color: var(--text-primary);
-            border-radius: 30px;
-            padding: 8px 16px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            font-size: 0.95rem;
-            text-decoration: none;
-        }
         
-        .google-signin-btn:hover {
-            background: var(--accent-text);
-            color: var(--accent-contrast);
-            border-color: var(--accent-text);
-        }
         
-        .user-profile-btn {
-            background: transparent;
-            border: 1px solid var(--border-color);
-            color: var(--text-primary);
-            border-radius: 30px;
-            padding: 5px 12px 5px 8px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
         
-        .user-profile-btn:hover {
-            background: var(--bg-tertiary);
-        }
         
-        .user-profile-btn img {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            object-fit: cover;
-            border: 2px solid var(--accent-primary);
-        }
+        
+        
+        
+        
+        
         
         /* Sync Toast Notification */
         .sync-toast {
@@ -206,19 +170,11 @@
         }
         
         /* App Icon Styling */
-        .navbar-brand img {
-            border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-            transition: transform 0.2s ease;
-        }
         
-        .navbar-brand:hover img {
-            transform: scale(1.05);
-        }
         
-        [data-theme="dark"] .navbar-brand img {
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-        }
+        
+        
+        
 
         * {
             transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, color 0.2s ease;
@@ -231,40 +187,20 @@
             min-height: 100vh;
         }
         
-        .navbar {
-            background-color: var(--navbar-bg);
-            backdrop-filter: blur(10px);
-            box-shadow: var(--card-shadow);
-        }
         
-        .navbar-brand {
-            font-family: 'Lora', serif;
-            font-size: 1.8rem;
-            color: var(--text-secondary) !important;
-        }
         
-        .nav-link {
-            color: var(--text-primary) !important;
-            white-space: nowrap;
-        }
         
-        .nav-link:hover {
-            color: var(--accent-text) !important;
-        }
+        
+        
+        
+        
 
         /* APK Download nav item styling */
-        .nav-link.apk-download-link {
-            color: var(--accent-text) !important;
-            font-weight: 600;
-        }
         
-        .nav-link.apk-download-link:hover {
-            color: var(--text-secondary) !important;
-        }
         
-        .nav-link.apk-download-link i {
-            color: var(--accent-text);
-        }
+        
+        
+        
         
         .hero {
             position: relative;
@@ -656,117 +592,27 @@
         }
 
         /* Navbar toggler */
-        .navbar-toggler {
-            border-color: var(--border-color) !important;
-        }
         
-        .navbar-toggler:focus {
-            box-shadow: 0 0 0 0.25rem rgba(141, 155, 106, 0.25) !important;
-        }
         
-        [data-theme="dark"] .navbar-toggler:focus {
-            box-shadow: 0 0 0 0.25rem rgba(233, 69, 96, 0.25) !important;
-        }
         
-        .navbar-toggler-icon {
-            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba%2860, 47, 47, 0.75%29' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e") !important;
-        }
         
-        [data-theme="dark"] .navbar-toggler-icon {
-            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba%28255, 255, 255, 0.85%29' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e") !important;
-        }
+        
+        
+        
+        
+        
 
         /* Mobile menu - hamburger drops full width */
-        @media (max-width: 1199px) {
-            .navbar-collapse {
-                background: var(--navbar-bg);
-                padding: 1rem;
-                border-radius: 0 0 15px 15px;
-                margin-top: 10px;
-                box-shadow: var(--card-shadow);
-                border: 1px solid var(--border-color);
-                border-top: none;
-                width: 100%;
-            }
-            
-            .navbar-nav .nav-item {
-                border-bottom: 1px solid var(--border-color);
-            }
-            
-            .navbar-nav .nav-item:last-child {
-                border-bottom: none;
-            }
-            
-            .navbar-nav .nav-link {
-                padding: 12px 15px !important;
-                font-size: 1.1rem;
-                display: flex;
-                align-items: center;
-                width: 100%;
-            }
-            
-            .navbar-nav .nav-link i {
-                width: 28px;
-                color: var(--accent-text);
-            }
-            
-            .navbar-nav .nav-link:hover {
-                background: var(--bg-tertiary);
-                border-radius: 8px;
-            }
-        }
+        
 
-        @media (max-width: 1199px) {
-            .navbar .container {
-                display: flex;
-                align-items: center;
-            }
-
-            .navbar-brand {
-                flex: 1;
-                min-width: 0;
-            }
-
-            .navbar-mobile-actions {
-                display: flex;
-                align-items: center;
-                gap: 4px;
-                margin-right: 8px;
-            }
-
-            .navbar-toggler {
-                margin-left: 0;
-                flex-shrink: 0;
-            }
-        }
+        
 
         /* Desktop action buttons */
-        .theme-toggle-btn,
-        #helpButton {
-            background: transparent;
-            border: 1px solid var(--border-color);
-            color: var(--text-primary);
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
         
-        .theme-toggle-btn:hover,
-        #helpButton:hover {
-            background: var(--accent-text);
-            color: var(--accent-contrast);
-            border-color: var(--accent-text);
-            transform: rotate(360deg);
-        }
         
-        #helpButton:hover {
-            transform: scale(1.1);
-        }
+        
+        
+        
 
         /* ── BOOKS BROWSER WITH FILTERING ── */
         .books-controls {
@@ -983,111 +829,38 @@
                 flex-wrap: nowrap;
             } */
             
-            .navbar-brand {
-                flex: 1;
-                margin-right: 4px;
-                font-size: 0.85rem !important;
-            }
             
-            .navbar-brand img {
-                width: 28px !important;
-                height: 28px !important;
-            }
             
-            .navbar-brand span {
-                font-size: 0.75rem !important;
-            } 
+            
+            
+             
 
-            .brand-text {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                max-width: 120px;
-                display: block;
-            }
             
-            .user-profile-btn {
-                padding: 3px 6px;
-            }
             
-            .user-profile-btn img {
-                width: 24px;
-                height: 24px;
-            }
             
-            .google-signin-btn {
-                padding: 2px 5px;
-                font-size: 0.65rem;
-                line-height: 1.1;
-                text-align: center;
-                max-width: 42px;
-                flex-direction: column;
-                gap: 1px;
-                border-radius: 8px;
-                justify-content: center;
-                align-items: center;
-            }
             
-            .google-signin-btn i {
-                font-size: 0.8rem;
-            }
             
-            .google-signin-btn span {
-                font-size: 0.55rem !important;
-                line-height: 1;
-            }
             
-            .theme-toggle-btn {
-                width: 32px;
-                height: 32px;
-            }
             
-            .theme-toggle-btn i {
-                font-size: 0.85rem;
-            }
             
-            .navbar-toggler {
-                padding: 4px 8px;
-            }
             
-            .navbar-toggler-icon {
-                width: 20px;
-                height: 20px;
-            }
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
             
             .gap-2 {
                 gap: 3px !important;
             }
         }
 
-        @media (max-width: 380px) {
-            .navbar-brand span {
-                font-size: 0.65rem !important;
-            }
-            
-            .navbar-brand img {
-                width: 24px !important;
-                height: 24px !important;
-            }
-            
-            .google-signin-btn {
-                padding: 2px 4px;
-                max-width: 38px;
-            }
-            
-            .google-signin-btn i {
-                font-size: 0.7rem;
-            }
-            
-            .google-signin-btn span {
-                font-size: 0.5rem !important;
-            }
-            
-            .theme-toggle-btn {
-                width: 28px;
-                height: 28px;
-            }
-        }
+        
 
         /* Books responsive */
         @media (max-width: 1024px) {
@@ -1310,12 +1083,7 @@
         }
         
         @media (hover: none) and (pointer: coarse) {
-            .modal-footer .btn,
-            .btn-close,
-            #helpButton,
-            .theme-toggle-btn,
-            .google-signin-btn,
-            .user-profile-btn {
+            .modal-footer .btn, .btn-close {
                 min-height: 44px;
                 min-width: 44px;
             }
@@ -1402,56 +1170,16 @@
         }
     
         /* ===== Reading Streak Badge ===== */
-        .streak-badge-wrapper { position: relative; }
-        .streak-badge {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            background: transparent;
-            border: 1px solid var(--border-color);
-            color: var(--text-primary);
-            border-radius: 20px;
-            padding: 6px 12px;
-            font-size: 0.85rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-            line-height: 1;
-            white-space: nowrap;
-        }
-        .streak-badge:empty { display: none; }
-        .streak-badge:hover {
-            background: var(--accent-text);
-            color: var(--accent-contrast);
-            border-color: var(--accent-text);
-        }
-        .streak-badge.streak-badge-zero {
-            font-weight: 500;
-            color: var(--text-secondary);
-            font-size: 0.78rem;
-        }
-        .streak-popover {
-            display: none;
-            position: absolute;
-            top: calc(100% + 8px);
-            right: 0;
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 12px 16px;
-            min-width: 200px;
-            box-shadow: var(--card-shadow);
-            z-index: 1050;
-            font-size: 0.85rem;
-            color: var(--text-primary);
-        }
-        .streak-popover.open { display: block; }
-        .streak-popover div { margin-bottom: 4px; }
-        .streak-popover div:last-child { margin-bottom: 0; }
-        @media (max-width: 480px) {
-            .streak-badge { padding: 5px 9px; font-size: 0.75rem; }
-            .streak-popover { right: -40px; min-width: 180px; }
-        }
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
 
         /* Bible in a Year - awareness promo card */
         .by-promo-card {
@@ -1524,37 +1252,15 @@
         }
 
         /* Keep the fuller navbar on one line on mid-size desktops */
-        @media (min-width: 1200px) {
-            .nav-link { font-size: 0.88rem; padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
-            .navbar-brand { font-size: 1.5rem; }
-            .user-profile-btn span { display: none; }
-            .google-signin-btn span { display: none; }
-            /* streak badge stays visible beside the profile picture */
-            .theme-toggle-btn { width: 36px; height: 36px; font-size: 0.95rem; }
-        }
-        @media (min-width: 1600px) {
-            .nav-link { font-size: 0.95rem; padding-left: 0.55rem !important; padding-right: 0.55rem !important; }
-        }
+        
+        
 
         /* Small phones: icon-only sign-in button so the mobile row stays single-line */
-        @media (max-width: 575px) {
-            .google-signin-btn span { display: none; }
-            .user-profile-btn span { display: none; }
-        }
+        
 
         /* Small phones: shrink the brand + action icons so everything fits */
-        @media (max-width: 400px) {
-            .navbar-brand { font-size: 0.8rem; letter-spacing: 0; }
-            .navbar-brand img { width: 28px; height: 28px; }
-            .navbar-mobile-actions { gap: 6px !important; }
-            .navbar-mobile-actions .theme-toggle-btn { width: 34px; height: 34px; font-size: 0.9rem; }
-            .navbar-mobile-actions .user-profile-btn img { width: 28px; height: 28px; }
-            .google-signin-btn { padding: 6px 10px; }
-            .navbar-toggler { padding: 4px 8px; }
-        }
-        @media (max-width: 419px) {
-            .navbar .navbar-brand .brand-text { display: none; }
-        }
+        
+        
 
 
         /* ── Continue Reading (home widget) ── */
@@ -1671,179 +1377,8 @@
     {% include '_welcome_modal.html' %}
 
     <!-- Navbar -->
-    <nav class="navbar navbar-expand-xl fixed-top">
-        <div class="container">
-            <a class="navbar-brand d-flex align-items-center" href="{{ url_for('main.index') }}">
-                <img src="{{ url_for('static', filename='img/app-icon.jpg') }}" 
-                    alt="MyPersonal Bible" 
-                    width="36" 
-                    height="36" 
-                    class="me-2 rounded-2"
-                    style="object-fit: cover;">
-                <span class="brand-text">MyPersonal Bible</span>
-            </a>
-            
-            <!-- Mobile: Action icons -->
-            <div class="navbar-mobile-actions d-xl-none d-flex align-items-center gap-2 ms-auto">
-                {% if user %}
-                <div class="dropdown">
-                    <button class="user-profile-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                        {% if user.picture %}
-                        <img src="{{ user.picture }}" alt="{{ user.name }}">
-                        {% else %}
-                        <i class="fas fa-user-circle"></i>
-                        {% endif %}
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        <li><span class="dropdown-item-text text-muted small">{{ user.email }}</span></li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="{{ url_for('user.user_profile') }}"><i class="fas fa-user me-2"></i>View Profile</a></li>
-                        <li><a class="dropdown-item" href="#" onclick="syncNow(); return false;"><i class="fas fa-sync-alt me-2"></i>Sync Now</a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item text-danger" href="{{ url_for('user.logout') }}"><i class="fas fa-sign-out-alt me-2"></i>Sign Out</a></li>
-                    </ul>
-                </div>
-                {% else %}
-                <a href="{{ url_for('user.google_login') }}" class="google-signin-btn">
-                    <i class="fab fa-google"></i>
-                    <span style="font-size: 0.8rem;">Sign In</span>
-                </a>
-                {% endif %}
-                
-                <div class="streak-badge-wrapper">
-                    <button class="streak-badge" id="streakBadgeMobile" title="Reading streak" type="button"></button>
-                    <div class="streak-popover" id="streakPopoverMobile">
-                        <div>Longest streak: <strong class="streak-popover-longest">0</strong> days</div>
-                        <div>Total days read: <strong class="streak-popover-total">0</strong></div>
-                    </div>
-                </div>
-
-                <button class="theme-toggle-btn" id="themeToggleMobile" title="Toggle dark mode">
-                    <i class="fas fa-moon" id="themeIconMobile"></i>
-                </button>
-
-                <button class="theme-toggle-btn" data-push-reminders title="Daily verse reminders">
-                    <i class="fas fa-bell-slash" data-push-icon></i>
-                </button>
-
-                <button class="theme-toggle-btn help-toggle-btn" data-welcome-open title="Show app features & help">
-                    <i class="fas fa-question"></i>
-                </button>
-                
-                
-            </div>
-            
-            <!-- Hamburger button -->
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <!-- Nav links FIRST -->
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('main.index') }}#daily">
-                            <i class="fas fa-calendar-day d-xl-none me-2"></i>Daily Verse
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('main.index') }}#search">
-                            <i class="fas fa-search d-xl-none me-2"></i>Search
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('main.index') }}#books">
-                            <i class="fas fa-book d-xl-none me-2"></i>Books
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('main.about') }}">
-                            <i class="fas fa-info-circle d-xl-none me-2"></i>About Us
-                        </a>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="studyDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="fas fa-graduation-cap d-xl-none me-2"></i>Study
-                        </a>
-                        <ul class="dropdown-menu" aria-labelledby="studyDropdown">
-                            <li><a class="dropdown-item" href="#" data-welcome-open><i class="fas fa-question-circle me-2"></i>Help &amp; Features</a></li>
-                            <li><a class="dropdown-item" href="https://mypersonalbible.onrender.com" target="_blank" rel="noopener"><i class="fas fa-globe me-2"></i>About Us &mdash; Website</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{{ url_for('user.continue_reading_page') }}"><i class="fas fa-book-open-reader me-2"></i>Continue Reading</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{{ url_for('study.reading_plans_page') }}"><i class="fas fa-list-check me-2"></i>Reading Plans</a></li>
-                        <li><a class="dropdown-item" href="{{ url_for('study.bible_in_a_year') }}"><i class="fas fa-calendar-check me-2"></i>Bible in a Year</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('study.devotional_page') }}"><i class="fas fa-book-open-reader me-2"></i>Daily Devotional</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('study.topics_page') }}"><i class="fas fa-lightbulb me-2"></i>Bible Topics</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('reader.compare_page') }}"><i class="fas fa-columns me-2"></i>Compare Versions</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('study.quiz_page') }}"><i class="fas fa-question-circle me-2"></i>Bible Quiz</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('study.prayer_journal_page') }}"><i class="fas fa-hands-praying me-2"></i>Prayer Journal</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('study.memorize_page') }}"><i class="fas fa-brain me-2"></i>Memorize Verses</a></li>
-                        </ul>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('main.contact') }}">
-                            <i class="fas fa-envelope d-xl-none me-2"></i>Contact
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link apk-download-link" href="{{ url_for('main.install_guide') }}">
-                            <i class="fas fa-download me-2"></i>Download APK
-                        </a>
-                    </li>
-                </ul>
-                
-                <!-- Desktop: Action icons AFTER nav links -->
-                <div class="d-none d-xl-flex align-items-center gap-2 ms-3">
-                    {% if user %}
-                    <div class="dropdown">
-                        <button class="user-profile-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                            {% if user.picture %}
-                            <img src="{{ user.picture }}" alt="{{ user.name }}">
-                            {% else %}
-                            <i class="fas fa-user-circle"></i>
-                            {% endif %}
-                            <span class="ms-1">{{ user.name.split(' ')[0] }}</span>
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end">
-                            <li><span class="dropdown-item-text text-muted small">{{ user.email }}</span></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{{ url_for('user.user_profile') }}"><i class="fas fa-user me-2"></i>View Profile</a></li>
-                            <li><a class="dropdown-item" href="#" onclick="syncNow(); return false;"><i class="fas fa-sync-alt me-2"></i>Sync Now</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item text-danger" href="{{ url_for('user.logout') }}"><i class="fas fa-sign-out-alt me-2"></i>Sign Out</a></li>
-                        </ul>
-                    </div>
-                    {% else %}
-                    <a href="{{ url_for('user.google_login') }}" class="google-signin-btn">
-                        <i class="fab fa-google"></i>
-                        <span style="font-size: 0.8rem;">Sign In</span>
-                    </a>
-                    {% endif %}
-                    
-                    <div class="streak-badge-wrapper">
-                        <button class="streak-badge" id="streakBadge" title="Reading streak" type="button"></button>
-                        <div class="streak-popover" id="streakPopover">
-                            <div>Longest streak: <strong class="streak-popover-longest">0</strong> days</div>
-                            <div>Total days read: <strong class="streak-popover-total">0</strong></div>
-                        </div>
-                    </div>
-
-                    <button class="theme-toggle-btn" id="themeToggle" title="Toggle dark mode">
-                        <i class="fas fa-moon" id="themeIcon"></i>
-                    </button>
-
-                    <button class="theme-toggle-btn" data-push-reminders title="Daily verse reminders">
-                        <i class="fas fa-bell-slash" data-push-icon></i>
-                    </button>
-
-                    <button class="theme-toggle-btn help-toggle-btn" data-welcome-open title="Show app features & help">
-                        <i class="fas fa-question"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </nav>
+    {% set show_streak = true %}
+    {% include '_nav.html' %}
 
     <section class="hero">
         <div class="container">
@@ -2253,7 +1788,7 @@
             </div>
             <hr style="border-color: rgba(232, 217, 189, 0.2); margin: 30px 0 20px;">
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
-                <p class="mb-0 small">&copy; {{ current_year }} MyPersonal Bible App &bull; Made with reverence for the Holy Scriptures</p>
+                <p class="mb-0 small">&copy; {{ current_year }} MyPersonal Bible &bull; Made with reverence for the Holy Scriptures</p>
                 <p class="mb-0 small" style="opacity: 0.7;">&#10013; Soli Deo Gloria</p>
             </div>
         </div>

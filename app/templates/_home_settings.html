@@ -61,7 +61,7 @@
       write('bibleReaderStyle', style);
       try { localStorage.setItem('bibleAppTheme', theme); } catch (e) {}
       document.documentElement.setAttribute('data-theme', theme);
-      ['themeIcon', 'themeIconMobile'].forEach(function (id) { if ($(id)) $(id).className = night ? 'fas fa-sun' : 'fas fa-moon'; });
+      document.querySelectorAll('[data-theme-icon]').forEach(function (i) { i.className = night ? 'fas fa-sun' : 'fas fa-moon'; });
       setAccent(night ? '#2b6cb0' : '#c05621');
     };
   });
