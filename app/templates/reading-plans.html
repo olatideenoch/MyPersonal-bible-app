@@ -231,9 +231,15 @@
                 <div class="row g-4" id="customPlanCards"></div>
             </div>
 
-            <!-- Plan cards -->
+            <!-- Plan cards: full-year plans first -->
             <div class="row g-4 mb-5" id="planCards">
+                <div class="col-12" id="year-plans" style="scroll-margin-top: 90px;">
+                    <h4 class="section-title text-center mb-0">Full-year plans: one title, 365 days</h4>
+                </div>
                 {% for plan in plans %}
+                {% if loop.previtem is defined and loop.previtem.year and not plan.year %}
+                <div class="col-12"><h4 class="section-title text-center mb-0">Shorter plans</h4></div>
+                {% endif %}
                 <div class="col-md-6 col-lg-4">
                     <div class="tool-card p-4 d-flex flex-column reveal">
                         <div class="d-flex align-items-center mb-3">
@@ -667,7 +673,13 @@
             document.getElementById('startPlanBtn').addEventListener('click', async function () {
                 if (!currentPlan) return;
                 if (!authenticated) {
-                    MPB.showToast('Sign in to track progress across devices', 'warning');
+                    // Anyone can join: progress is kept on this device until they sign in
+                    const mine = localPlans();
+                    mine[currentPlan] = { start_date: new Date().toISOString().slice(0, 10), completed_days: [] };
+                    saveLocalPlans(mine);
+                    renderPlanDetail();
+                    renderBadges();
+                    MPB.showToast('Plan started on this device. Sign in to keep it everywhere.', 'success');
                     return;
                 }
                 try {

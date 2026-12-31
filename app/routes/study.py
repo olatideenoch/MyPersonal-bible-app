@@ -28,7 +28,7 @@ def reading_plans_page():
     user = session.get('user')
     light_plans = [{
         "id": p["id"], "title": p["title"], "icon": p["icon"], "color": p["color"],
-        "description": p["description"], "total_days": len(p["plan"])
+        "description": p["description"], "total_days": len(p["plan"]), "year": p.get("year", False)
     } for p in READING_PLANS]
     return render_template('reading-plans.html', user=user, current_year=dt.datetime.now().year,
                            plans=light_plans, books=BIBLE_BOOKS)

@@ -1548,6 +1548,21 @@ window.MPBWipe = function (marker) {
         return sub;
     }
 
+    // What the server needs to time reminders: the clock offset, the choices made
+    // on the Profile page, and whether today's reading is done.
+    function pushDetails(sub) {
+        const now = new Date();
+        const body = { subscription: sub.toJSON(), enabled: true, tz: -now.getTimezoneOffset() };
+        try { body.prefs = JSON.parse(localStorage.getItem('bibleNotifyPrefs') || '{}'); } catch (e) { /* defaults */ }
+        try {
+            const log = JSON.parse(localStorage.getItem('bibleReadingLog') || '[]');
+            if (log.indexOf(now.toISOString().slice(0, 10)) !== -1) {
+                body.last_read = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+            }
+        } catch (e) { /* no log yet */ }
+        return JSON.stringify(body);
+    }
+
     // Runs quietly on every page load for people who turned reminders on.
     // The server keeps subscribers in a file, so after a redeploy / restart
     // without a persistent disk it forgets them and the daily push silently
@@ -1565,7 +1580,8 @@ window.MPBWipe = function (marker) {
             await fetch('/api/push/subscribe', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ subscription: sub.toJSON(), enabled: true })
+                body: pushDetails(sub),
+                keepalive: true
             });
         } catch (e) { /* offline or unsupported - try again next visit */ }
     }
@@ -1658,12 +1674,12 @@ window.MPBWipe = function (marker) {
             const res = await fetch('/api/push/subscribe', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ subscription: sub.toJSON(), enabled: true })
+                body: pushDetails(sub)
             });
             if (res.ok) {
                 localStorage.setItem(PUSH_STATE_KEY, 'on');
                 updatePushUI('on');
-                showToast('Daily verse reminders are ON! 🎉 You\'ll get a verse each morning.', 'success');
+                showToast('Notifications are ON 🎉 A daily verse, plus reminders and greetings. Choose which on your Profile page.', 'success');
             } else {
                 showToast('Could not enable reminders', 'warning');
             }
@@ -1674,6 +1690,61 @@ window.MPBWipe = function (marker) {
     }
 
     
+    /* ---------- Greetings and news inside the app (reaches people without notifications) ---------- */
+    function showNotice(n) {
+        let seen = [];
+        try { seen = JSON.parse(localStorage.getItem('bibleNoticesSeen') || '[]'); } catch (e) { /* none */ }
+        if (seen.indexOf(n.id) !== -1 || document.getElementById('notice-' + n.id)) return;
+        const card = document.createElement('div');
+        card.id = 'notice-' + n.id;
+        card.setAttribute('role', 'status');
+        card.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;max-width:420px;margin:0 auto;z-index:1040;padding:16px 18px;border-radius:16px;background:var(--card-bg,#fff);color:var(--text-primary,#222);border:2px solid var(--accent-primary,#9a6a1e);box-shadow:0 12px 32px rgba(0,0,0,.35)';
+        const title = document.createElement('strong'), body = document.createElement('p'), row = document.createElement('div');
+        title.textContent = n.title;
+        body.textContent = n.body;
+        body.style.margin = '6px 0 12px';
+        row.className = 'd-flex flex-wrap gap-2';
+        function close() {
+            seen.push(n.id);
+            try { localStorage.setItem('bibleNoticesSeen', JSON.stringify(seen.slice(-30))); } catch (e) { /* ignore */ }
+            card.remove();
+        }
+        const open = document.createElement('a'), dismiss = document.createElement('button');
+        open.className = 'btn btn-primary btn-sm';
+        open.href = n.url;
+        open.textContent = 'Open';
+        open.addEventListener('click', close);
+        dismiss.type = 'button';
+        dismiss.className = 'btn btn-outline-secondary btn-sm';
+        dismiss.textContent = 'Close';
+        dismiss.addEventListener('click', close);
+        row.append(open, dismiss);
+        if (pushSupported() && Notification.permission === 'default') {
+            const on = document.createElement('button');
+            on.type = 'button';
+            on.className = 'btn btn-outline-secondary btn-sm';
+            on.textContent = 'Turn on notifications';
+            on.addEventListener('click', function () { on.remove(); pushToggle(); });
+            row.append(on);
+        }
+        card.append(title, body, row);
+        document.body.appendChild(card);
+        setTimeout(function () { card.remove(); }, Math.min(n.ends_in - n.starts_in, 86400) * 1000);
+    }
+
+    async function initNotices() {
+        try {
+            const res = await fetch('/api/notices?tz=' + (-new Date().getTimezoneOffset()));
+            if (!res.ok) return;
+            const loaded = Date.now();
+            (await res.json()).notices.forEach(function (n) {
+                // a page left open at midnight shows the greeting on the stroke
+                const wait = Math.max(0, n.starts_in * 1000 - (Date.now() - loaded));
+                setTimeout(function () { showNotice(n); }, wait);
+            });
+        } catch (e) { /* offline */ }
+    }
+
     /* ---------- Scroll reveal (subtle fade-up) ---------- */
     function initScrollReveal() {
         const els = document.querySelectorAll('.reveal');
@@ -2202,6 +2273,9 @@ window.MPBWipe = function (marker) {
     });
     refreshPushUI();
     pushResync();
+    // Tell the server about reading done on this visit, so no streak nudge follows it.
+    document.addEventListener('visibilitychange', function () { if (document.hidden) pushResync(); });
+    initNotices();
     hookStorage();
     startAutoSync();
     if (window.MPB_BOOK_SLUGS === undefined) {

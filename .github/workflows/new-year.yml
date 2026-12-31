@@ -1,0 +1,51 @@
+# Gets the New Year greeting out at midnight, Nigeria time (23:00 UTC on 31 December).
+# Uses the same APP_URL and APP_PUSH_TOKEN secrets as the daily reminder.
+#
+# GitHub often starts scheduled jobs late, so this one starts hours early and waits.
+# While it waits it visits the app every 10 minutes: a free Render service that goes
+# to sleep loses its list of subscribers.
+#
+# Started too late for the schedule? Actions -> New Year greeting -> Run workflow
+# (any time on 31 December after 6:30pm Nigeria time reaches midnight).
+name: New Year greeting
+
+on:
+  schedule:
+    - cron: "17 11 31 12 *"
+    - cron: "17 16 31 12 *"
+    - cron: "47 20 31 12 *"
+  workflow_dispatch:
+
+jobs:
+  greet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Keep the app awake, then send at midnight
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          APP_PUSH_TOKEN: ${{ secrets.APP_PUSH_TOKEN }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$APP_PUSH_TOKEN" ]; then
+            echo "::error::Add the APP_URL and APP_PUSH_TOKEN repository secrets first."
+            exit 1
+          fi
+          year=$(date -u +%Y)
+          [ "$(date -u +%m)" = "01" ] && year=$((year - 1))
+          midnight=$(date -u -d "$year-12-31 23:00" +%s)
+          stop=$(( $(date +%s) + 345 * 60 ))
+          while [ "$(date +%s)" -lt "$stop" ]; do
+            now=$(date +%s)
+            if [ "$now" -ge "$midnight" ]; then
+              curl --silent --show-error --max-time 180 --retry 4 --retry-delay 20 --retry-all-errors \
+                   -X POST -H "Authorization: Bearer $APP_PUSH_TOKEN" \
+                   "$APP_URL/api/push/send?only=notices" || true
+              echo
+              [ "$now" -ge $((midnight + 1200)) ] && exit 0
+              sleep 120
+            else
+              curl --silent --max-time 180 -o /dev/null "$APP_URL/api/push/config" || true
+              left=$((midnight - now))
+              sleep $(( left < 600 ? left : 600 ))
+            fi
+          done

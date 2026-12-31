@@ -6,7 +6,7 @@
      - Static assets (CDN css/js/fonts): cache-first
    Bump CACHE_VERSION when deploying a new version.
    ============================================================ */
-const CACHE_VERSION = 'mpb-v50';
+const CACHE_VERSION = 'mpb-v51';
 const RUNTIME_CACHE = CACHE_VERSION + '-runtime';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 
@@ -110,7 +110,7 @@ self.addEventListener('push', (event) => {
             body: payload.body,
             icon: '/static/img/app-icon.jpg',
             badge: '/static/img/app-icon.jpg',
-            tag: 'daily-verse',   // replaces yesterday's notification instead of stacking
+            tag: payload.tag || 'daily-verse',   // same tag replaces instead of stacking
             renotify: true,
             data: { url: payload.url || '/' },
         })

@@ -12,6 +12,11 @@
       </div></div>
     <div class="mh-setting"><label class="mh-label" for="mh-hour">Remind me at</label>
       <select id="mh-hour" class="form-select mh-hour"><option value="">Choose a time</option></select><span id="mh-hour-status" class="mh-status" role="status"></span></div>
+    <div class="mh-setting mh-wide"><p class="mh-label">Notifications besides the daily verse</p>
+      <label class="d-block mb-1"><input type="checkbox" class="form-check-input me-2" data-notify="streak">Evening streak reminder, if you have not read yet (8pm)</label>
+      <label class="d-block mb-1"><input type="checkbox" class="form-check-input me-2" data-notify="weekly">Sunday look back at your week (5pm)</label>
+      <label class="d-block mb-1"><input type="checkbox" class="form-check-input me-2" data-notify="news">New month, holidays and new features</label>
+      <span class="mh-status">They arrive only while the daily reminder (bell icon) is on.</span></div>
     <div class="mh-setting mh-wide"><p class="mh-label">Show on the home page</p><div id="mh-show"></div></div>
     <div class="mh-setting mh-wide mh-data"><p class="mh-label">Your data</p>
       <label class="d-flex align-items-center gap-2 mb-3"><input type="checkbox" id="mh-red" class="form-check-input m-0"> Show the words of Jesus in red (KJV and WEB)</label>
@@ -28,6 +33,14 @@
   // Read fresh each time so a change synced from another device is not overwritten.
   function prefs() { var h = read('bibleHome', {}); h.hidden = h.hidden || []; return h; }
   function change(key, value) { var h = prefs(); h[key] = value; write('bibleHome', h); }
+
+  document.querySelectorAll('[data-notify]').forEach(function (box) {
+    box.checked = read('bibleNotifyPrefs', {})[box.dataset.notify] !== false;
+    box.onchange = function () {
+      var p = read('bibleNotifyPrefs', {}); p[box.dataset.notify] = box.checked; write('bibleNotifyPrefs', p);
+      if (window.MPB && MPB.pushResync) MPB.pushResync();
+    };
+  });
 
   var swatches = document.querySelectorAll('#mh-accent button');
   function paintSwatches(v) { swatches.forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.accent === v); }); }
