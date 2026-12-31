@@ -6,7 +6,9 @@
         <p class="mh-date" id="mh-date"></p>
         <h2 id="mh-title">Welcome{% if user and user.name %}, {{ user.name.split()[0] }}{% endif %}</h2>
       </div>
-      <a class="mh-btn mh-custom" href="/profile#home-settings" title="Customise this page" aria-label="Customise this page"><i class="fas fa-sliders" aria-hidden="true"></i><span>Customise</span></a>
+      <a class="mh-btn mh-custom" href="/my-bible" title="My Bible" aria-label="My Bible"><i class="fas fa-book-bible" aria-hidden="true"></i><span>My Bible</span></a>
+      <a class="mh-btn mh-second" href="/collections" title="My collections" aria-label="My collections"><i class="fas fa-folder-open" aria-hidden="true"></i><span>Collections</span></a>
+      <a class="mh-btn mh-second" href="/profile#home-settings" title="Customise this page" aria-label="Customise this page"><i class="fas fa-sliders" aria-hidden="true"></i><span>Customise</span></a>
     </header>
 
     <div id="mh-plan" class="mh-plan" hidden><i class="fas fa-list-check" aria-hidden="true"></i><span></span><a href="/reading-plans">Continue plan <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>

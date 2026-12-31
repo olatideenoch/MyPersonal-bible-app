@@ -423,6 +423,10 @@ def merge_sync_data(local_data: dict, server_data: dict) -> dict:
 
     merged["home"] = local_data.get("home") or server_data.get("home")
 
+    mine = merge_mine(local_data.get("mine"), server_data.get("mine"))
+    if mine:
+        merged["mine"] = mine
+
     # Never drop data the merge doesn't know about (server_id, rev, last_sync...)
     for k, v in server_data.items():
         merged.setdefault(k, v)
@@ -445,6 +449,23 @@ def merge_walk(local, server):
         return local if a else (server if b else None)
     path = a[0] if a[0] in ("new", "deep") else b[0]
     return json.dumps({"path": path, "done": {p: max(a[1][p], b[1][p]) for p in a[1]}})
+
+
+def merge_mine(local, server):
+    """Your own headings and collections (a JSON string). Each entry carries its
+    change time "u"; the newest wins, so removals ("x") sync too."""
+    def read(raw):
+        try:
+            data = json.loads(raw)
+            return {k: v for k, v in data.items()
+                    if isinstance(v, dict) and isinstance(v.get("u"), (int, float))}
+        except (TypeError, ValueError, AttributeError):
+            return {}
+    out = read(server)
+    for key, item in read(local).items():
+        if key not in out or item["u"] >= out[key]["u"]:
+            out[key] = item
+    return json.dumps(out, sort_keys=True) if out else None
 
 
 def _item_key(chapter, verse):

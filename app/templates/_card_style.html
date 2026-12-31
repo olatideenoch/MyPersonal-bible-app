@@ -3,10 +3,10 @@
 .mh-card{position:relative;overflow:hidden;background:linear-gradient(135deg,var(--card-bg) 0%,var(--bg-tertiary) 100%);border:1px solid var(--border-color);border-radius:22px;box-shadow:var(--card-shadow);padding:28px 30px}
 .mh-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,transparent,var(--accent-primary),transparent)}
 .mh-card [hidden]{display:none!important}
-.mh-custom{margin-left:auto}
+.mh-custom{margin-left:auto}.mh-second{margin-left:-6px}
 #home-settings{scroll-margin-top:90px}
 #home-settings .mh-settings{padding-top:4px}
-.mh-head{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.mh-head{flex-wrap:wrap;display:flex;align-items:center;gap:16px;margin-bottom:20px}
 .mh-head h2{font-family:'Cinzel','Lora',serif;font-size:1.7rem;font-weight:600;margin:0;color:var(--text-primary)}
 .mh-icon{width:58px;height:58px;flex-shrink:0;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:1.45rem;border:2px solid var(--accent-primary);color:var(--accent-primary);background:var(--card-bg)}
 .mh-date,.mh-eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:.72rem;font-weight:700;color:var(--accent-text);margin:0 0 4px}
@@ -51,5 +51,5 @@
 .mh-row input:checked{border-color:var(--btn-primary-bg);background:radial-gradient(circle at 25px 50%,var(--btn-primary-text) 6px,transparent 7px) var(--btn-primary-bg)}
 .mh-up{width:32px;height:32px;flex-shrink:0;border-radius:50%;border:1px solid var(--border-color);background:transparent;color:var(--text-primary);cursor:pointer}
 .mh-up:disabled{opacity:.3;cursor:default}
-@media (max-width:575px){.mh-card{padding:20px 16px}.mh-head h2{font-size:1.35rem}.mh-icon{width:48px;height:48px;font-size:1.15rem}.mh-past blockquote{font-size:1.15rem}.mh-data .mh-btn{width:100%}.mh-custom span{display:none}}
+@media (max-width:575px){.mh-card{padding:20px 16px}.mh-head h2{font-size:1.35rem}.mh-icon{width:48px;height:48px;font-size:1.15rem}.mh-past blockquote{font-size:1.15rem}.mh-data .mh-btn{width:100%}.mh-custom span,.mh-second span{display:none}}
 </style>

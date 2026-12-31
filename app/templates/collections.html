@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Colour palette (classic / pure black & white) - applied before first paint -->
+    <script src="{{ url_for('static', filename='js/theme-palette.js') }}"></script>
+    <!-- Prevent theme flash on page load - MUST be first -->
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('bibleAppTheme');
+            if (savedTheme) {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+            } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="canonical" href="{{ request.url }}">
+    <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='img/app-icon.jpg') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon.jpg') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#3d2205">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>My Collections - MyPersonal Bible</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Lora:wght@500&family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    <style>
+        .col-card{background:var(--card-bg);border:1px solid var(--border-color);border-radius:18px;box-shadow:var(--card-shadow);padding:22px;margin-bottom:20px}
+        .col-card h2{font-family:'Cinzel','Lora',serif;font-size:1.3rem;margin:0;overflow-wrap:anywhere}
+        .col-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+        .col-verse{padding:14px 0;border-top:1px dashed var(--border-color)}
+        .col-verse p{font-size:1.15rem;margin:4px 0}
+        .col-verse a{font-weight:700;color:var(--accent-text);text-decoration:none}
+    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-mono.css') }}">
+</head>
+<body>
+    {% include '_nav.html' %}
+    <main class="container col-11 col-lg-8 py-5">
+        <h1 class="text-center mb-2">My Collections</h1>
+        <p class="text-center text-muted mb-4">Verses you gathered for the moments that matter to you.</p>
+        <div id="collections"></div>
+        <div id="my-links"></div>
+    </main>
+    {% include '_footer.html' %}
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app-common.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/mine.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/links.js') }}"></script>
+    <script>
+    (function () {
+        var root = document.getElementById('collections'), versions = {{ versions|tojson }};
+        function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+        function button(text, fn) { var b = el('button', 'btn btn-outline-secondary btn-sm', text); b.type = 'button'; b.onclick = fn; return b; }
+        function paint() {
+            var lists = MPBMine.collections(), names = Object.keys(lists).sort();
+            root.textContent = '';
+            if (!names.length) {
+                var empty = el('div', 'col-card text-center', 'No collections yet. Open any chapter and tap the folder button beside a verse. ');
+                var go = el('a', '', 'Start in John 14'); go.href = '/books/john?chapter=14'; empty.append(go); root.append(empty); return;
+            }
+            names.forEach(function (name) {
+                var card = el('section', 'col-card'), top = el('div', 'col-head');
+                top.append(el('h2', '', name), button('Delete collection', function () {
+                    if (!confirm('Delete "' + name + '"? The verses stay in your Bible.')) return;
+                    lists[name].forEach(function (v) { MPBMine.del(v.key); }); paint();
+                }));
+                if ('speechSynthesis' in window) {
+                    var say = button('Read aloud', function () {
+                        if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
+                        lists[name].forEach(function (v) {
+                            var u = new SpeechSynthesisUtterance(v.reference + '. ' + v.text);
+                            u.lang = v.version.slice(0, 2); u.rate = 0.9; speechSynthesis.speak(u);
+                        });
+                    });
+                    say.title = 'Press again to stop';
+                    top.append(say);
+                }
+                card.append(top);
+                lists[name].forEach(function (v) {
+                    var row = el('div', 'col-verse'), part = v.key.split('|'), a = el('a', '', v.reference);
+                    a.href = '/books/' + part[2] + '?chapter=' + part[3] + '&verse=' + part[4] + '&version=' + v.version;
+                    var found = versions.filter(function (x) { return x.id === v.version; })[0];
+                    row.append(a, el('small', 'text-muted ms-2', found ? found.version : ''), el('p', '', v.text),
+                        button('Remove', function () { MPBMine.del(v.key); paint(); }));
+                    card.append(row);
+                });
+                root.append(card);
+            });
+        }
+        window.addEventListener('mpb:synced', paint);
+        paint();
+    })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!-- Your margins: your headings, notes beside the text, and collections -->
+{% if intro %}
+<details class="mm-fold"><summary><i class="fas fa-circle-info" aria-hidden="true"></i>About {{ book.name }}</summary>
+  <p><strong>Written by:</strong> {{ intro[0] }}</p><p>{{ intro[1] }}</p></details>
+{% endif %}
+<details class="mm-fold" id="mm-study"><summary><i class="fas fa-magnifying-glass" aria-hidden="true"></i>Study this chapter</summary>
+  <label>Observe: what does it say?<textarea data-part="observe" rows="2" maxlength="2000"></textarea></label>
+  <label>Interpret: what did it mean to its first readers?<textarea data-part="interpret" rows="2" maxlength="2000"></textarea></label>
+  <label>Apply: what will you do?<textarea data-part="apply" rows="2" maxlength="2000"></textarea></label>
+  <span class="small text-muted" role="status"></span>
+</details>
+<p class="mm-link"><a href="/collections"><i class="fas fa-folder-open" aria-hidden="true"></i> My collections</a> &nbsp; <a href="/my-marks"><i class="fas fa-highlighter" aria-hidden="true"></i> My marks</a> &nbsp; <a href="/search-all"><i class="fas fa-search" aria-hidden="true"></i> Search all</a> &nbsp; <a href="/sermon-notes"><i class="fas fa-church" aria-hidden="true"></i> Sermon notes</a></p>
+<dialog id="mm-dialog" aria-labelledby="mm-title">
+  <form method="dialog">
+    <h5 id="mm-title"></h5>
+    <div id="mm-body"></div>
+    <div class="mm-actions">
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="mm-remove">Remove heading</button>
+      <button class="btn btn-outline-secondary btn-sm" value="cancel">Close</button>
+      <button type="button" class="btn btn-primary btn-sm" id="mm-save">Save</button>
+    </div>
+  </form>
+</dialog>
+<style>
+.mm-fold{background:var(--card-bg);border:1px solid var(--border-color);border-radius:16px;padding:12px 18px;margin-bottom:12px;text-align:left}
+.mm-fold summary{cursor:pointer;font-weight:600;color:var(--accent-text)}.mm-fold summary i{margin-right:10px}
+.mm-fold p{margin:10px 0 0}
+.mm-fold label{display:block;margin-top:12px;font-weight:600}
+.mm-fold textarea{display:block;width:100%;margin-top:4px;padding:8px 12px;border-radius:10px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text-primary);font-weight:400}
+.mm-link{text-align:right;margin:0 0 8px}.mm-link a{color:var(--accent-text);font-weight:600;text-decoration:none}
+.psalm-title{font-style:italic;text-align:center;color:var(--text-muted);padding:0 12px 14px}
+.verse-heading.my-heading{font-style:italic}
+.my-heading button{background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.my-heading small{font-size:.65em;text-transform:uppercase;letter-spacing:.12em;border:1px solid var(--border-color);border-radius:20px;padding:1px 8px;margin-left:8px;font-style:normal}
+/* four verse buttons: one row on wide screens, a 2x2 block on phones */
+.verse-item .verse-actions{display:grid;grid-template-columns:repeat(4,auto);gap:2px;align-content:start}
+@media (max-width:768px){.verse-item .verse-actions{grid-template-columns:repeat(2,auto)}}
+.verse-item:has(.margin-note){flex-wrap:wrap}
+.margin-note{display:block;flex-basis:100%;width:100%;text-align:left;margin-top:8px;padding:6px 12px;background:transparent;border:0;border-left:3px solid var(--accent-primary);color:var(--text-muted);font-style:italic;font-size:.95rem;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}
+#versesContainer[data-margins="off"] .margin-note{display:none}
+@media (min-width:1200px){
+  .verse-item:has(.margin-note){display:grid!important;grid-template-columns:minmax(0,1fr) auto auto 260px;column-gap:8px;align-items:start}
+  #versesContainer:not([data-margins="off"]) .verse-item .margin-note{grid-column:4;grid-row:1;margin:0}
+}
+#mm-dialog{width:min(420px,92vw);border:1px solid var(--border-color);border-radius:18px;background:var(--card-bg);color:var(--text-primary);padding:22px}
+#mm-dialog::backdrop{background:rgba(0,0,0,.55)}
+#mm-dialog input[type=text]{width:100%;padding:8px 12px;border-radius:10px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--text-primary)}
+#mm-body label{display:flex;gap:10px;align-items:center;padding:4px 0}
+.mm-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+#mm-remove{margin-right:auto}
+.verse-item:has(.verse-links){flex-wrap:wrap}
+.verse-links{flex-basis:100%;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ribbon-chip{border:1px solid var(--border-color);border-radius:20px;padding:2px 10px;font-size:.9rem}
+.ribbon-chip a{color:var(--accent-text)}
+.ribbon-chip .btn{border:0;padding:0 4px}
+#mm-body .btn{display:block;width:100%;min-height:42px;margin:8px 0 0!important}
+/* phones: the words take the full width, the verse buttons sit underneath */
+@media (max-width:576px){
+  .verse-item{flex-wrap:wrap}
+  .verse-item .verse-content{flex:0 0 100%;max-width:100%}
+  .verse-item .bookmark-btn{margin-left:auto}
+  .verse-item .verse-actions{grid-template-columns:repeat(4,auto)}
+}
+</style>
+<script src="{{ url_for('static', filename='js/mine.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var box = document.getElementById('versesContainer'), dialog = document.getElementById('mm-dialog');
+  var body = document.getElementById('mm-body'), save = document.getElementById('mm-save'), remove = document.getElementById('mm-remove');
+  var slug = {{ book.slug|tojson }}, chapter = {{ selected_chapter|tojson }}, version = {{ ('en-kjv' if substituted else selected_version)|tojson }};
+  if (!box) return;
+  box.dataset.slug = slug; box.dataset.chapter = chapter; box.dataset.version = version;
+  function verseKey(n) { return slug + '|' + chapter + '|' + n; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+
+  function paint() {
+    box.querySelectorAll('.my-heading, .margin-note').forEach(function (e) { e.remove(); });
+    var notes = [];
+    try { notes = JSON.parse(localStorage.getItem('bibleNotes')) || []; } catch (e) {}
+    box.querySelectorAll('.verse-item').forEach(function (item) {
+      var n = item.dataset.verse, mine = MPBMine.get('h|' + verseKey(n));
+      if (mine) {
+        var head = el('div', 'col-12 verse-heading my-heading'), b = el('button', '', mine.text);
+        b.type = 'button'; b.title = 'Edit your heading'; b.onclick = function () { editHeading(n); };
+        b.append(el('small', '', 'Yours')); head.append(b); item.before(head);
+      }
+      notes.filter(function (x) { return x.reference === item.dataset.reference; }).forEach(function (x) {
+        var m = el('button', 'margin-note', x.text);
+        m.type = 'button'; m.title = 'Edit note';
+        m.onclick = function () { item.querySelector('.note-btn').click(); };
+        item.append(m);
+      });
+    });
+  }
+
+  var onSave = null;
+  function open(title, canRemove, fn) {
+    document.getElementById('mm-title').textContent = title;
+    body.textContent = ''; remove.hidden = !canRemove; onSave = fn; dialog.showModal();
+  }
+  function commit() { if (onSave() !== false) { dialog.close(); paint(); } }
+  save.onclick = commit;
+  // Enter saves instead of closing the dialog.
+  dialog.querySelector('form').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.type === 'text') { e.preventDefault(); commit(); }
+  });
+
+  function editHeading(n) {
+    var key = 'h|' + verseKey(n), current = MPBMine.get(key), input = el('input');
+    input.type = 'text'; input.maxLength = 120; input.value = current ? current.text : ''; input.setAttribute('aria-label', 'Your heading');
+    open('Your heading above verse ' + n, !!current, function () {
+      if (!input.value.trim()) return false;
+      MPBMine.set(key, { text: input.value.trim() });
+    });
+    body.append(input); input.focus();
+    remove.onclick = function () { MPBMine.del(key); dialog.close(); paint(); };
+  }
+
+  function collect(n) {
+    var item = document.getElementById('verse-' + n), names = MPBMine.collections(), boxes = [];
+    var input = el('input'); input.type = 'text'; input.maxLength = 60; input.placeholder = 'New collection, e.g. When I am afraid';
+    input.setAttribute('aria-label', 'New collection name');
+    function entry(name) { return 'c|' + name.replace(/\|/g, '/') + '|' + verseKey(n); }
+    open('Save or link ' + item.dataset.reference, false, function () {
+      var value = { reference: item.dataset.reference, text: item.querySelector('.verse-text').textContent.trim(), version: version };
+      boxes.forEach(function (c) {
+        if (c.checked && !MPBMine.get(entry(c.value))) MPBMine.set(entry(c.value), value);
+        if (!c.checked && MPBMine.get(entry(c.value))) MPBMine.del(entry(c.value));
+      });
+      if (input.value.trim()) MPBMine.set(entry(input.value.trim()), value);
+    });
+    Object.keys(names).sort().forEach(function (name) {
+      var label = el('label'), c = el('input');
+      c.type = 'checkbox'; c.value = name; c.checked = !!MPBMine.get(entry(name)); boxes.push(c);
+      label.append(c, name); body.append(label);
+    });
+    body.append(input);
+  }
+
+  box.addEventListener('click', function (e) {
+    var h = e.target.closest('.head-btn'), c = e.target.closest('.list-btn');
+    if (h) editHeading(h.dataset.verse);
+    if (c) collect(c.dataset.verse);
+  });
+  document.addEventListener('mpb:notes', paint);
+  var sheet = document.getElementById('mm-study'), parts = sheet.querySelectorAll('textarea'), sheetKey = 's|' + slug + '|' + chapter;
+  function fill() {
+    var data = MPBMine.get(sheetKey) || {};
+    parts.forEach(function (t) { if (document.activeElement !== t) t.value = data[t.dataset.part] || ''; });
+  }
+  parts.forEach(function (t) {
+    t.onchange = function () {
+      var data = { book: {{ book.name|tojson }}, chapter: chapter };
+      parts.forEach(function (x) { data[x.dataset.part] = x.value.trim(); });
+      MPBMine.set(sheetKey, data); sheet.querySelector('[role=status]').textContent = 'Saved';
+    };
+  });
+  window.addEventListener('mpb:synced', fill);
+  fill();
+  window.addEventListener('mpb:synced', function () { if (!dialog.open) paint(); });
+  paint();
+});
+</script>
+<script src="{{ url_for('static', filename='js/links.js') }}"></script>
+<script src="{{ url_for('static', filename='js/redletters.js') }}"></script>
+{% if book.slug in ('job','psalms','proverbs','song-of-solomon','lamentations') %}<script src="{{ url_for('static', filename='js/poetry.js') }}"></script>{% endif %}
+{% if (('en-kjv' if substituted else selected_version) or '').startswith('en') %}<script src="{{ url_for('static', filename='js/words.js') }}"></script>{% endif %}

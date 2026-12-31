@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Colour palette (classic / pure black & white) - applied before first paint -->
+    <script src="{{ url_for('static', filename='js/theme-palette.js') }}"></script>
+    <!-- Prevent theme flash on page load - MUST be first -->
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('bibleAppTheme');
+            if (savedTheme) {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+            } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="canonical" href="{{ request.url }}">
+    <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='img/app-icon.jpg') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon.jpg') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#3d2205">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Where Do I Start? - MyPersonal Bible</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Lora:wght@500&family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    <style>
+        .col-card{background:var(--card-bg);border:1px solid var(--border-color);border-radius:18px;box-shadow:var(--card-shadow);padding:22px;margin-bottom:20px}
+        .col-card h2{font-family:'Cinzel','Lora',serif;font-size:1.3rem;margin:0;overflow-wrap:anywhere}
+        .col-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+        .col-verse{padding:14px 0;border-top:1px dashed var(--border-color)}
+        .col-verse p{font-size:1.15rem;margin:4px 0}
+        .col-verse a{font-weight:700;color:var(--accent-text);text-decoration:none}
+        main .col-card a{color:var(--accent-text);font-weight:600}
+    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-mono.css') }}">
+</head>
+<body>
+    {% include '_nav.html' %}
+    <main class="container col-11 col-lg-8 py-5">
+        <h1 class="text-center mb-4">Where Do I Start?</h1>
+        <section class="col-card">
+            <h2>Reading the Bible</h2>
+            <p>The Bible is a library of 66 books, so you do not have to begin at page one.</p>
+            <ol>
+                <li><a href="/books/john?chapter=1">Read John</a> to meet Jesus. One chapter a day is enough.</li>
+                <li><a href="/first-30-days">Take the First 30 Days</a>: a chapter, a reason and a question each day.</li>
+                <li>Then try <a href="/books/mark?chapter=1">Mark</a>, <a href="/books/romans?chapter=1">Romans</a> and <a href="/books/psalms?chapter=23">the Psalms</a>.</li>
+            </ol>
+            <p>Before you read, ask God to help you. Afterwards, ask: what does this show me about God, and what will I do today?</p>
+            <p class="mb-0">Find a church where you can ask questions. You are not meant to do this alone.</p>
+        </section>
+        <section class="col-card">
+            <h2>A simple guide to praying</h2>
+            <p>Praying is talking with God. Ordinary words are fine, and short prayers count. Jesus gave a pattern in <a href="/books/matthew?chapter=6&amp;verse=9">Matthew 6:9-13</a>. Use it like this:</p>
+            <ol>
+                <li><strong>Honour Him.</strong> Tell God what you are grateful to Him for.</li>
+                <li><strong>Seek His will.</strong> Ask for His way in your life and around you.</li>
+                <li><strong>Ask.</strong> Bring today's needs, and other people's.</li>
+                <li><strong>Confess and forgive.</strong> Own what you did wrong, and forgive others.</li>
+                <li><strong>Ask for help.</strong> Ask for strength when you are tempted or afraid.</li>
+            </ol>
+            <p class="mb-0">A first prayer: "Father, thank You for loving me. Help me to know You. Forgive me, and teach me to follow Jesus today. Amen." Keep requests in your <a href="/prayer-journal">Prayer Journal</a>.</p>
+        </section>
+    </main>
+    {% include '_footer.html' %}
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app-common.js') }}"></script>
+    </body>
+</html>

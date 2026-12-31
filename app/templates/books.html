@@ -2062,15 +2062,22 @@
                     </div>
 
                     {% include "_reader_style.html" %}
+                    {% include "_my_margins.html" %}
                     <div class="row g-0" id="versesContainer">
+                        {% if psalm_title %}<div class="col-12 psalm-title">{{ psalm_title }}</div>{% endif %}
+                        {% set ns = namespace(seen=0) %}
                         {% for verse in verses %}
 {% set n = verse.verse|int(loop.index) %}
-                            {% if headings.get(n) %}
-                            <div class="col-12 verse-heading" data-heading-verse="{{ n }}">{{ headings.get(n) }}</div>
-                            {% endif %}
+{% set label = verse.label or n|string %}
+{% set last = label.split('-')[-1]|int(n) %}
+                            {# includes headings for verses this translation merges or leaves out #}
+                            {% for h in range(ns.seen + 1, last + 1) %}{% if headings.get(h) %}
+                            <div class="col-12 verse-heading" data-heading-verse="{{ n }}">{{ headings.get(h) }}</div>
+                            {% endif %}{% endfor %}
+                            {% set ns.seen = last %}
                             <div class="col-12 verse-item" id="verse-{{ n }}" data-verse="{{ n }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ n }}">
                                 <div class="verse-content">
-                                    <span class="verse-number">{{ n }}.</span>
+                                    <span class="verse-number">{{ label }}.</span>
                                     <span class="verse-text" id="verse-text-{{ n }}">{{ verse.text }}</span>
                                 </div>
                                 <button class="bookmark-btn" data-verse="{{ n }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ n }}" data-text="{{ verse.text }}" title="Bookmark this verse">
@@ -2079,6 +2086,12 @@
                                 <div class="verse-actions">
                                     <button class="verse-action-btn note-btn" data-verse="{{ n }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ n }}" data-text="{{ verse.text }}" title="Add a note">
                                         <i class="fas fa-pen-nib"></i>
+                                    </button>
+                                    <button class="verse-action-btn head-btn" data-verse="{{ n }}" title="Add your own heading" aria-label="Add your own heading">
+                                        <i class="fas fa-heading"></i>
+                                    </button>
+                                    <button class="verse-action-btn list-btn" data-verse="{{ n }}" title="Add to a collection" aria-label="Add to a collection">
+                                        <i class="fas fa-folder-plus"></i>
                                     </button>
                                     <button class="verse-action-btn share-btn" data-verse="{{ n }}" data-reference="{{ book.name }} {{ selected_chapter }}:{{ n }}" data-text="{{ verse.text }}" title="Share this verse">
                                         <i class="fas fa-share-nodes"></i>
@@ -2781,7 +2794,7 @@
 
                 document.querySelectorAll('.verse-item').forEach(item => {
                     item.addEventListener('click', (e) => {
-                        if (!e.target.closest('.bookmark-btn') && !e.target.closest('.verse-action-btn')) {
+                        if (!e.target.closest('.bookmark-btn, .verse-action-btn, .margin-note')) {
                             // Dragging to select text to copy must not toggle the highlight
                             const sel = window.getSelection && window.getSelection();
                             if (sel && !sel.isCollapsed && String(sel).trim()) return;
@@ -2893,6 +2906,7 @@
 
             function saveNotes() {
                 localStorage.setItem('bibleNotes', JSON.stringify(notes));
+                document.dispatchEvent(new Event('mpb:notes'));
                 updateNotesList();
                 updateNoteCount();
                 updateNoteButtons();

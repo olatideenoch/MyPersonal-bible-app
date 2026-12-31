@@ -1,10 +1,28 @@
 // After "Delete all my data", every signed-in device clears its own copy.
 window.MPBWipe = function (marker) {
-    Object.keys(localStorage).forEach(function (k) {
-        if (/^(bible(?!AppTheme|AppPalette)|reading_progress_|mpbSync)/.test(k)) localStorage.removeItem(k);
-    });
-    if (marker) localStorage.setItem('mpbWipe', marker);
-    window.location.reload();
+    function clear() {
+        Object.keys(localStorage).forEach(function (k) {
+            if (/^(bible(?!AppTheme|AppPalette)|reading_progress_|mpbSync)/.test(k)) localStorage.removeItem(k);
+        });
+        if (marker) localStorage.setItem('mpbWipe', marker);
+        window.location.reload();
+    }
+    // Also cancel this device's daily reminder, or notifications keep arriving.
+    function stopReminder() {
+        return navigator.serviceWorker.getRegistration().then(function (reg) {
+            return reg && reg.pushManager && reg.pushManager.getSubscription();
+        }).then(function (sub) {
+            if (!sub) return;
+            return fetch('/api/push/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ subscription: sub.toJSON(), enabled: false })
+            }).catch(function () {}).then(function () { return sub.unsubscribe(); });
+        });
+    }
+    if (!('serviceWorker' in navigator)) return clear();
+    // Never let a slow network hold up the deletion.
+    Promise.race([stopReminder(), new Promise(function (r) { setTimeout(r, 3000); })]).then(clear, clear);
 };
 (function () {
     var send = window.fetch;
@@ -908,7 +926,7 @@ window.MPBWipe = function (marker) {
     var SYNC_META_KEY = 'bibleSyncMeta';
 
     // localStorage keys that hold user data (everything else is ignored by the sync hook)
-    var SYNC_KEYS = { bibleMyWalk: 1, bibleReaderStyle: 1, bibleHome: 1,
+    var SYNC_KEYS = { bibleMine: 1, bibleMyWalk: 1, bibleReaderStyle: 1, bibleHome: 1,
         bibleBookmarks: 1, bibleHighlights: 1, bibleHighlightColors: 1, bibleHighlightLabels: 1,
         bibleMemoryState: 1, bibleNotes: 1, biblePrayers: 1, biblePlans: 1, bibleCustomPlans: 1,
         bibleQuizStats: 1, bibleReadingLog: 1, biblePreferredVersion: 1, bibleFontSize: 1,
@@ -919,7 +937,7 @@ window.MPBWipe = function (marker) {
     var SYNC_CATS = ['bookmarks', 'highlights', 'highlightColors', 'highlightLabels', 'memoryState',
         'notes', 'prayers', 'plans', 'customPlans', 'progress', 'readingLog', 'prefs'];
     var PREF_KEYS = { font_size: 'bibleFontSize', theme: 'bibleAppTheme', palette: 'bibleAppPalette',
-        preferred_version: 'biblePreferredVersion', walk: 'bibleMyWalk', reader_style: 'bibleReaderStyle', home: 'bibleHome' };
+        preferred_version: 'biblePreferredVersion', walk: 'bibleMyWalk', reader_style: 'bibleReaderStyle', home: 'bibleHome', mine: 'bibleMine' };
     try { var accent = JSON.parse(localStorage.getItem('bibleHome') || '{}').accent; if (accent) document.documentElement.style.setProperty('--accent-primary', accent); } catch (e) { /* ignore */ }
 
     var syncInflight = null;
@@ -2198,4 +2216,53 @@ window.MPBWipe = function (marker) {
             'james','1-peter','2-peter','1-john','2-john','3-john','jude','revelation'
         ];
     }
+})();
+
+/* Book order: traditional, A to Z, or the order of the Hebrew Bible. */
+(function () {
+    var HEBREW = 'genesis exodus leviticus numbers deuteronomy joshua judges 1-samuel 2-samuel 1-kings 2-kings isaiah jeremiah ezekiel hosea joel amos obadiah jonah micah nahum habakkuk zephaniah haggai zechariah malachi psalms proverbs job song-of-solomon ruth lamentations ecclesiastes esther daniel ezra nehemiah 1-chronicles 2-chronicles'.split(' ');
+    function order() { return localStorage.getItem('bibleBookOrder') || 'traditional'; }
+    window.MPBOrder = function (books) {
+        var list = books.slice(), mode = order();
+        if (mode === 'az') list.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+        if (mode === 'hebrew') {
+            var at = function (b) { var i = HEBREW.indexOf(b.slug); return i < 0 ? 100 : i; };
+            list.sort(function (a, b) { return at(a) - at(b); });
+        }
+        return list;
+    };
+    document.addEventListener('DOMContentLoaded', function () {
+        var chooser = document.createElement('select');
+        chooser.className = 'form-select w-auto mx-auto mb-3';
+        chooser.setAttribute('aria-label', 'Order of the books');
+        [['traditional', 'Traditional order'], ['az', 'A to Z'], ['hebrew', 'Hebrew Bible order']].forEach(function (o) { chooser.add(new Option(o[1], o[0])); });
+        chooser.value = order();
+        chooser.onchange = function () { localStorage.setItem('bibleBookOrder', chooser.value); window.location.reload(); };
+        var grid = document.getElementById('booksGrid'), pick = document.getElementById('breadcrumbBookSelect');
+        if (grid) grid.before(chooser);
+        if (pick) {
+            var options = Array.prototype.slice.call(pick.options, 1);
+            window.MPBOrder(options.map(function (o) { return { slug: o.value, name: o.text.trim(), el: o }; }))
+                .forEach(function (b) { pick.add(b.el); });
+        }
+    });
+})();
+
+/* Screen readers: name any button or field that has only a tooltip or placeholder. */
+(function () {
+    function name(root) {
+        root.querySelectorAll('button, a, input, select, textarea').forEach(function (e) {
+            if (e.hasAttribute('aria-label') || e.hasAttribute('aria-labelledby') || (e.labels && e.labels.length)) return;
+            if (/^(BUTTON|A)$/.test(e.tagName) && e.textContent.trim()) return;
+            var text = e.getAttribute('title') || e.getAttribute('placeholder');
+            if (text) e.setAttribute('aria-label', text);
+        });
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        name(document);
+        new MutationObserver(function () { name(document); }).observe(document.body, { childList: true, subtree: true });
+        var style = document.createElement('style');
+        style.textContent = ':focus-visible{outline:3px solid var(--accent-primary,#b8860b)!important;outline-offset:2px}';
+        document.head.append(style);
+    });
 })();

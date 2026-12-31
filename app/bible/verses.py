@@ -91,6 +91,9 @@ TITLE_PARAGRAPHS = re.compile(
     r'<p[^>]*class="(?:s\d?|ms\d?|mt\d?|mr|sr|r|d|sp|qa)"[^>]*>.*?</p>', re.S)
 
 
+BLOCK_TAGS = re.compile(r'</?(?:p|div|br|li|ul|ol|table|tr|td|h\d)\b[^>]*>', re.I)
+
+
 def parse_api_bible_verses(content: str, book_name: str, chapter: int) -> list:
     """Extract verse-level text from API.Bible's HTML chapter content."""
     if not content:
@@ -99,14 +102,19 @@ def parse_api_bible_verses(content: str, book_name: str, chapter: int) -> list:
     content = TITLE_PARAGRAPHS.sub(" ", content).replace("¶", " ")
 
     pattern = re.compile(
-        r'<span[^>]*data-number="(\d+)"[^>]*>(.*?)</span>(.*?)(?=<span[^>]*data-number=|$)',
+        r'<span[^>]*data-number="(\d+(?:[-\u2013]\d+)?)"[^>]*>(.*?)</span>(.*?)(?=<span[^>]*data-number=|$)',
         re.S,
     )
 
     verses = []
     for match in pattern.finditer(content):
-        verse_num = match.group(1)
-        verse_text = re.sub(r'<[^>]+>', ' ', match.group(3))
+        # Merged verses ("1-2") keep their first number plus a range label.
+        label = match.group(1).replace("\u2013", "-")
+        verse_num = label.split("-")[0]
+        # Only block tags separate words. Inline tags (small caps, italics) must
+        # not add a space, or "Lord's" turns into "Lord 's".
+        verse_text = BLOCK_TAGS.sub(" ", match.group(3))
+        verse_text = re.sub(r'<[^>]+>', '', verse_text)
         verse_text = html.unescape(verse_text)
         verse_text = clean_text(verse_text)
         if verse_text:
@@ -115,6 +123,8 @@ def parse_api_bible_verses(content: str, book_name: str, chapter: int) -> list:
                 "reference": f"{book_name} {chapter}:{verse_num}",
                 "text": verse_text,
             })
+            if label != verse_num:
+                verses[-1]["label"] = label
 
     if not verses:
         fallback_text = clean_text(re.sub(r'<[^>]+>', ' ', content))
@@ -255,7 +265,7 @@ def fetch_chapter_local(book_name: str, chapter: int, data_source: str = "yoruba
             verses.append({
                 "verse": str(vi),
                 "reference": f"{book_name} {chapter}:{vi}",
-                "text": clean_text(text),
+                "text": _tidy(text, "yo-yoruba" if data_source == "yoruba" else "en-kjv"),
             })
     chapter_text = " ".join(v["text"] for v in verses)
     return verses, chapter_text
@@ -288,17 +298,50 @@ def _offline_bible(code: str) -> dict:
         return json.load(fh)
 
 
+# ASV data carries each psalm's title on the end of the chapter before it.
+ASV_TRAILING_TITLE = re.compile(r"\s*(?:Book [IVX]+\s+)?Psalm \d+\b(.*)$", re.S)
+PSALM_TITLE = {"en-bbe": r"^<([^>]*)>\s*", "en-darby": r"^\{([^}]*)\}\s*"}
+
+
+def _tidy(text: str, version_id: str) -> str:
+    if version_id == "en-darby":
+        text = text.replace("*", "")          # emphasis markers
+    elif version_id == "yo-yoruba":
+        text = re.sub(r"\\\+?[a-z]+\d?\*?\s?", "", text)   # leftover USFM codes
+        text = re.sub(r" +([,.;:!?])(?=\s|$)", r"\1", text)
+    return clean_text(text)
+
+
 def fetch_chapter_offline(book_name: str, chapter: int, version_id: str) -> tuple:
     """Public-domain translations shipped with the app: no network, no rate limit."""
     if version_id == "en-kjv":
         return fetch_chapter_local(book_name, chapter, "kjv")
     rows = _offline_bible(OFFLINE_VERSIONS[version_id]).get(book_name, {}).get(str(chapter), [])
-    title = {"en-bbe": r"^<[^>]*>\s*", "en-darby": r"^\{[^}]*\}\s*"}.get(version_id)
-    if title and book_name == "Psalms":
-        rows = [[n, re.sub(title, "", t)] for n, t in rows]
-        rows = [row for row in rows if row[1]]
+    if version_id == "en-asv" and rows and (book_name == "Psalms" or (book_name, chapter) == ("Job", 42)):
+        rows = rows[:-1] + [[rows[-1][0], ASV_TRAILING_TITLE.sub("", rows[-1][1])]]
+    if version_id in PSALM_TITLE and book_name == "Psalms":
+        rows = [[n, re.sub(PSALM_TITLE[version_id], "", t)] for n, t in rows]
+    rows = [[n, _tidy(t, version_id)] for n, t in rows]
+    rows = [[n, t] for n, t in rows if t and t != "[]"]     # verses this translation omits
     verses = [{"verse": n, "reference": f"{book_name} {chapter}:{n}", "text": t} for n, t in rows]
     return verses, " ".join(t for _, t in rows)
+
+
+def psalm_title(book_name: str, chapter: int, version_id: str) -> str:
+    """The psalm's own title ("A Psalm of David..."), for translations that carry it."""
+    if book_name != "Psalms":
+        return ""
+    if version_id == "en-asv":
+        if chapter < 2:
+            return ""
+        rows = _offline_bible("asv").get(book_name, {}).get(str(chapter - 1), [])
+        found = ASV_TRAILING_TITLE.search(rows[-1][1]) if rows else None
+        return found.group(1).strip() if found else ""
+    if version_id in PSALM_TITLE:
+        rows = _offline_bible(OFFLINE_VERSIONS[version_id]).get(book_name, {}).get(str(chapter), [])
+        found = re.match(PSALM_TITLE[version_id], rows[0][1]) if rows else None
+        return found.group(1).replace("*", "").strip() if found else ""
+    return ""
 
 
 def _fetch_from_source(book_name: str, chapter: int, version_id: str) -> tuple:

@@ -14,7 +14,9 @@ from app.bible.books import (
     get_book_by_slug,
     get_version_name,
 )
-from app.bible.verses import RANDOM_FALLBACK_VERSES, fetch_chapter_bibleapi_smart
+from app.bible.intros import INTROS
+from app.bible.journey import JOURNEY
+from app.bible.verses import RANDOM_FALLBACK_VERSES, fetch_chapter_bibleapi_smart, psalm_title
 from app.content import chapter_headings, get_commentary, search_kjv
 from app.services.audio import text_to_speech_voicerss
 from app.services.daily_verse import get_daily_verse
@@ -130,12 +132,55 @@ def books(book_slug):
         chapter_text=chapter_text,
         verses=verses,
         headings=headings,
+        intro=INTROS.get(book["slug"]),
+        psalm_title=psalm_title(book["name"], selected_chapter, selected_version) if verses else "",
         versions=VERSION_LIST,
         error_message=error_message,
         substituted=bool(verses) and verses[0].get("source_version") == "en-kjv",
         requested_version_name=get_version_name(selected_version),
         user=user
     )
+
+@bp.route('/keepsake')
+def keepsake():
+    return render_template('keepsake.html', current_year=dt.datetime.now().year,
+                           user=session.get('user'))
+
+@bp.route('/search-all')
+def search_all():
+    return render_template('find.html', current_year=dt.datetime.now().year,
+                           user=session.get('user'))
+
+@bp.route('/my-marks')
+def my_marks():
+    return render_template('marks.html', current_year=dt.datetime.now().year,
+                           user=session.get('user'))
+
+@bp.route('/new-believers')
+def new_believers():
+    return render_template('new_believers.html', current_year=dt.datetime.now().year,
+                           user=session.get('user'))
+
+@bp.route('/first-30-days')
+def first_30_days():
+    days = [{'n': n, 'title': t, 'slug': s, 'book': get_book_by_slug(s)['name'], 'chapter': c,
+             'why': why, 'question': q} for n, (t, s, c, why, q) in enumerate(JOURNEY, 1)]
+    return render_template('first_30_days.html', days=days,
+                           current_year=dt.datetime.now().year, user=session.get('user'))
+
+@bp.route('/my-bible')
+def my_bible():
+    return render_template('my_bible.html', books=BIBLE_BOOKS, current_year=dt.datetime.now().year, user=session.get('user'))
+
+@bp.route('/sermon-notes')
+def sermon_notes():
+    return render_template('sermon_notes.html', books=BIBLE_BOOKS,
+                           current_year=dt.datetime.now().year, user=session.get('user'))
+
+@bp.route('/collections')
+def collections_page():
+    return render_template('collections.html', versions=VERSION_LIST,
+                           current_year=dt.datetime.now().year, user=session.get('user'))
 
 @bp.route('/api/chapter/<book_name>/<int:chapter>')
 def api_chapter(book_name, chapter):

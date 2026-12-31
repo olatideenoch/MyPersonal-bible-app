@@ -3049,6 +3049,7 @@
         const ALL_BOOKS = BIBLE_BOOKS;
 
         function renderBooks(books) {
+            if (window.MPBOrder) books = window.MPBOrder(books);
             const grid = document.getElementById('booksGrid');
             const empty = document.getElementById('booksEmpty');
             const count = document.getElementById('booksCount');

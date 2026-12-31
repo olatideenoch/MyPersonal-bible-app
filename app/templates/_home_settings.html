@@ -13,8 +13,9 @@
     <div class="mh-setting"><label class="mh-label" for="mh-hour">Remind me at</label>
       <select id="mh-hour" class="form-select mh-hour"><option value="">Choose a time</option></select><span id="mh-hour-status" class="mh-status" role="status"></span></div>
     <div class="mh-setting mh-wide"><p class="mh-label">Show on the home page</p><div id="mh-show"></div></div>
-    <div class="mh-setting mh-wide mh-data"><p class="mh-label">{% if user %}Erase your data{% else %}Your data{% endif %}</p>
-      <div class="mh-actions">{% if not user %}<button type="button" id="mh-export" class="mh-btn"><i class="fas fa-download" aria-hidden="true"></i>Download my prayers, notes and bookmarks</button>{% endif %}<button type="button" id="mh-delete" class="mh-btn mh-btn-danger">Delete all my data</button></div>
+    <div class="mh-setting mh-wide mh-data"><p class="mh-label">Your data</p>
+      <label class="d-flex align-items-center gap-2 mb-3"><input type="checkbox" id="mh-red" class="form-check-input m-0"> Show the words of Jesus in red (KJV and WEB)</label>
+      <div class="mh-actions"><button type="button" id="mh-export" class="mh-btn"><i class="fas fa-download" aria-hidden="true"></i>Back up to a file</button><label class="mh-btn"><i class="fas fa-upload" aria-hidden="true"></i>Restore from a file<input type="file" id="mh-import" accept="application/json,.json" class="visually-hidden"></label><button type="button" id="mh-delete" class="mh-btn mh-btn-danger">Delete all my data</button></div>
       <span id="mh-delete-status" class="mh-status" role="status"></span></div>
   </div>
 </div>
@@ -76,11 +77,49 @@
   }
   list();
 
-  if ($('mh-export')) $('mh-export').onclick = function () {
-    var data = { prayers: read('biblePrayers', []), notes: read('bibleNotes', []), bookmarks: read('bibleBookmarks', []) };
+  var BACKUP = ['bibleBookmarks', 'bibleHighlights', 'bibleHighlightColors', 'bibleHighlightLabels', 'bibleMemoryState', 'bibleNotes',
+    'biblePrayers', 'biblePlans', 'bibleCustomPlans', 'bibleMine', 'bibleMyWalk', 'bibleReaderStyle', 'bibleHome'];
+  function wanted(k) { return BACKUP.indexOf(k) > -1 || k.indexOf('reading_progress_') === 0; }
+  $('mh-export').onclick = function () {
+    var data = {};
+    Object.keys(localStorage).filter(wanted).forEach(function (k) { data[k] = read(k, null); });
     var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-    a.download = 'my-bible-data.json'; a.click();
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'mypersonal-bible', data: data }, null, 2)], { type: 'application/json' }));
+    a.download = 'my-bible-backup.json'; a.click();
+  };
+  // Restoring only adds what is missing; what is already here is never overwritten.
+  function merge(now, old, key) {
+    if (now === null || now === undefined) return old;
+    if (Array.isArray(now) && Array.isArray(old)) {
+      var id = function (x) { return typeof x === 'object' && x ? String(x.id || x.reference || x.created_at) : String(x); };
+      var have = now.map(id);
+      return now.concat(old.filter(function (x) { return have.indexOf(id(x)) < 0; }));
+    }
+    if (typeof now === 'object' && typeof old === 'object' && old && !Array.isArray(old)) {
+      var out = Object.assign({}, now);
+      Object.keys(old).forEach(function (k) {
+        // your headings, collections and notes: the newer change wins
+        if (key === 'bibleMine') { if (!out[k] || old[k].u > out[k].u) out[k] = old[k]; }
+        else out[k] = merge(out[k], old[k], key);
+      });
+      return out;
+    }
+    return now;
+  }
+  $('mh-import').onchange = function () {
+    var file = this.files[0], say = function (t) { $('mh-delete-status').textContent = t; };
+    if (!file) return;
+    file.text().then(function (text) {
+      var backup = JSON.parse(text);
+      if (!backup || backup.app !== 'mypersonal-bible' || !backup.data) return say('That is not a MyPersonal Bible backup file.');
+      var ok = Object.keys(backup.data).filter(wanted).every(function (k) {
+        var value = backup.data[k];
+        return value === null || write(k, merge(read(k, null), value, k));
+      });
+      if (!ok) return say('Some of the backup could not be saved. Your device storage may be full.');
+      say('Restored.'); setTimeout(function () { window.location.reload(); }, 3000);
+    }).catch(function () { say('Could not read that file.'); });
+    this.value = '';
   };
 
   for (var i = 0; i < 24; i++) $('mh-hour').add(new Option((i < 10 ? '0' : '') + i + ':00', i));
@@ -107,5 +146,16 @@
         return res.json().then(function (d) { window.MPBWipe(d.wipe); });
       }).catch(function () { $('mh-delete-status').textContent = 'Could not delete. Try again.'; });
   };
+})();
+</script>
+<script src="{{ url_for('static', filename='js/mine.js') }}"></script>
+<script>
+(function () {
+  var box = document.getElementById('mh-red');
+  if (!box) return;
+  function show() { var p = MPBMine.get('pref|redletters'); box.checked = !!(p && p.on); }
+  box.addEventListener('change', function () { MPBMine.set('pref|redletters', { on: box.checked }); });
+  window.addEventListener('mpb:synced', show);
+  show();
 })();
 </script>

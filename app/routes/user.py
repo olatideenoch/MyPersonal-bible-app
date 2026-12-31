@@ -330,6 +330,50 @@ def api_export():
             ref = f"{book_part} {chapter_part}:{verse}"
             highlight_refs.append({'reference': ref, 'color': color or 'default', 'label': label or ''})
 
+    my_headings, my_collections, my_cover, my_journey = [], {}, {}, []
+    study_sheets, sermon_notes, milestones = [], [], []
+    link_lines = []
+    try:
+        for key, item in json.loads(data.get('mine') or '{}').items():
+            part = key.split('|')
+            if item.get('x'):
+                continue
+            if part[0] == 's':
+                study_sheets.append({k: item.get(k, '') for k in ('book', 'chapter', 'observe', 'interpret', 'apply')})
+            elif part[0] == 'n':
+                sermon_notes.append({k: item.get(k, '') for k in ('date', 'title', 'speaker', 'text')})
+            elif part[0] == 'e':
+                milestones.append({k: item.get(k, '') for k in ('date', 'title')})
+            elif part[0] == 'cover':
+                my_cover = {k: item.get(k, '') for k in ('title', 'owner', 'dedication')}
+            elif part[0] == 'j':
+                my_journey.append({'day': int(part[1]), 'done': bool(item.get('done')), 'reflection': item.get('text', '')})
+            elif part[0] == 'k':
+                link_lines.append('Colour %s means: %s' % (part[1], item.get('text', '')))
+            elif part[0] == 'r':
+                link_lines.append('Ribbon %s: %s' % (part[1], item.get('reference', '')))
+            elif part[0] == 'x':
+                link_lines.append('Linked: %s and %s' % (item.get('a', ''), item.get('b', '')))
+            elif part[0] == 'h':
+                my_headings.append({'book': part[1], 'chapter': part[2], 'verse': part[3], 'text': item.get('text', '')})
+            elif part[0] == 'c':
+                my_collections.setdefault(part[1], []).append(
+                    {'reference': item.get('reference', ''), 'text': item.get('text', '')})
+    except (ValueError, AttributeError, IndexError):
+        pass
+    mine_lines = ["%s %s:%s - %s" % (h['book'], h['chapter'], h['verse'], h['text']) for h in my_headings]
+    for name, items in my_collections.items():
+        mine_lines += ["%s | %s: %s" % (name, i['reference'], i['text']) for i in items]
+
+    mine_lines += link_lines
+    if my_cover:
+        mine_lines.insert(0, "Cover: %(title)s / %(owner)s / %(dedication)s" % my_cover)
+    mine_lines += ["Day %(day)s: %(reflection)s" % d for d in sorted(my_journey, key=lambda d: d['day']) if d['reflection']]
+
+    mine_lines += ["Study %(book)s %(chapter)s: %(observe)s / %(interpret)s / %(apply)s" % x for x in study_sheets]
+    mine_lines += ["Sermon %(date)s %(title)s (%(speaker)s): %(text)s" % x for x in sermon_notes]
+    mine_lines += ["Milestone %(date)s: %(title)s" % x for x in milestones]
+
     export_data = {
         'exported_at': dt.datetime.now().isoformat(),
         'exported_by': session['user'].get('email', user_id),
@@ -337,6 +381,14 @@ def api_export():
         'highlights': highlight_refs,
         'notes': notes,
         'prayers': prayers,
+        'my_headings': my_headings,
+        'my_collections': my_collections,
+        'my_links': link_lines,
+        'my_cover': my_cover,
+        'first_30_days': my_journey,
+        'study_sheets': study_sheets,
+        'sermon_notes': sermon_notes,
+        'milestones': milestones,
         'reading_days': sorted(reading_log),
     }
 
@@ -380,6 +432,7 @@ def api_export():
                 lines.append("- %s: %s" % (status, p.get('text', '')))
         else:
             lines.append("_No prayers saved._")
+        lines += ["", "## My Headings and Collections", ""] + (["- " + x for x in mine_lines] or ["_None yet._"])
         content = "\n".join(lines)
         filename = 'mypersonal-bible-data.md'
         mimetype = 'text/markdown'
@@ -417,6 +470,7 @@ def api_export():
                 lines.append("%s %s" % (status, p.get('text', '')))
         else:
             lines.append("(none)")
+        lines += ["", "MY HEADINGS AND COLLECTIONS", "-" * 20] + (mine_lines or ["(none)"])
         content = "\n".join(lines)
         filename = 'mypersonal-bible-data.txt'
         mimetype = 'text/plain'

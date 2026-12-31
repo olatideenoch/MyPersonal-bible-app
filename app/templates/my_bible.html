@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Colour palette (classic / pure black & white) - applied before first paint -->
+    <script src="{{ url_for('static', filename='js/theme-palette.js') }}"></script>
+    <!-- Prevent theme flash on page load - MUST be first -->
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('bibleAppTheme');
+            if (savedTheme) {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+            } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="canonical" href="{{ request.url }}">
+    <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='img/app-icon.jpg') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon.jpg') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#3d2205">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>My Bible - MyPersonal Bible</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Lora:wght@500&family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    <style>
+        .pg-card{background:var(--card-bg);border:1px solid var(--border-color);border-radius:18px;box-shadow:var(--card-shadow);padding:22px;margin-bottom:14px}
+        .cover{--c:#4a2c17;position:relative;max-width:340px;aspect-ratio:3/4;margin:0 auto 28px;border-radius:8px 18px 18px 8px;background:linear-gradient(90deg,rgba(0,0,0,.45) 0 18px,rgba(255,255,255,.08) 18px 22px,transparent 22px),var(--c);box-shadow:0 18px 40px rgba(0,0,0,.4);color:#f3dfae;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:36px 30px 30px 44px}
+        .cover::after{content:'';position:absolute;inset:14px 14px 14px 32px;border:1px solid rgba(243,223,174,.55);border-radius:6px}
+        .cover h1{font-family:'Cinzel','Lora',serif;font-size:1.7rem;color:inherit;overflow-wrap:anywhere}
+        .cover p{margin:8px 0 0;letter-spacing:.14em;text-transform:uppercase;font-size:.8rem;overflow-wrap:anywhere}
+        .dedication{text-align:center;font-style:italic;font-size:1.25rem;white-space:pre-wrap;overflow-wrap:anywhere}
+        .bookmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px}
+        .bookmap a{text-align:center;font-size:.85rem;padding:6px 0;border-radius:8px;border:1px solid var(--border-color);color:var(--text-muted);text-decoration:none}
+        .bookmap a.read{background:var(--btn-primary-bg);border-color:var(--btn-primary-bg);color:var(--btn-primary-text)}
+        .timeline{list-style:none;padding:0;margin:0}
+        .timeline li{border-left:3px solid var(--accent-primary);padding:0 0 14px 14px;overflow-wrap:anywhere}
+        .timeline small{display:block;color:var(--text-muted)}
+        .timeline button{background:none;border:0;color:var(--text-muted);text-decoration:underline;font-size:.85rem}
+        .swatches{display:flex;gap:10px;flex-wrap:wrap}
+        .swatches button{width:34px;height:34px;border-radius:50%;border:2px solid var(--card-bg);box-shadow:0 0 0 1px var(--border-color)}
+        .swatches button[aria-pressed=true]{box-shadow:0 0 0 3px var(--text-primary)}
+        .inside{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+        .inside a{text-decoration:none;color:inherit;text-align:center;margin:0}
+        .inside strong{display:block;font-size:1.8rem;color:var(--accent-text)}
+    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-mono.css') }}">
+</head>
+<body>
+    {% include '_nav.html' %}
+    <main class="container col-11 col-lg-8 py-5">
+        <div class="cover" id="cover"><h1 id="c-title"></h1><p id="c-owner"></p></div>
+        <div class="pg-card dedication" id="c-dedication" hidden></div>
+        <div class="inside mb-4">
+            <a class="pg-card" href="/profile"><strong id="n-high">0</strong>highlights</a>
+            <a class="pg-card" href="/profile"><strong id="n-notes">0</strong>notes</a>
+            <a class="pg-card" href="/collections"><strong id="n-lists">0</strong>collections</a>
+            <a class="pg-card" href="/first-30-days"><strong id="n-days">0</strong>of 30 days</a>
+            <a class="pg-card" href="/sermon-notes"><strong><i class="fas fa-church" aria-hidden="true"></i></strong>sermon notes</a>
+        </div>
+        <div class="pg-card">
+            <h2 class="h5">Books you have opened <small class="text-muted" id="b-count"></small></h2>
+            <div class="bookmap">{% for b in books %}<a href="/books/{{ b.slug }}" data-slug="{{ b.slug }}" title="{{ b.name }}" aria-label="{{ b.name }}">{{ {'Judges': 'Jdg', 'Philemon': 'Phm'}.get(b.name, b.name.replace(' ', '')[:3]) }}</a>{% endfor %}</div>
+        </div>
+        <div class="pg-card">
+            <h2 class="h5">Your walk so far</h2>
+            <form id="m-form" class="row g-2 mb-3">
+                <div class="col-sm-6"><input class="form-control" name="title" maxlength="100" placeholder="A moment: baptism, answered prayer..." aria-label="Milestone" required></div>
+                <div class="col-8 col-sm-4"><input class="form-control" name="date" type="date" aria-label="Date" required></div>
+                <div class="col-4 col-sm-2"><button class="btn btn-primary w-100" type="submit">Add</button></div>
+            </form>
+            <p id="memory" class="fst-italic" hidden></p>
+            <ul id="timeline" class="timeline"></ul>
+        </div>
+        <form class="pg-card" id="c-form">
+            <h2 class="h5">Make it yours</h2>
+            <label class="form-label" for="f-title">Name of your Bible</label>
+            <input class="form-control mb-3" id="f-title" maxlength="50" placeholder="My Bible">
+            <label class="form-label" for="f-owner">Your name</label>
+            <input class="form-control mb-3" id="f-owner" maxlength="50" value="">
+            <label class="form-label" for="f-dedication">Dedication page</label>
+            <textarea class="form-control mb-3" id="f-dedication" rows="4" maxlength="1000" placeholder="Why this Bible matters to you, a date to remember, or words from someone you love"></textarea>
+            <span class="form-label d-block" id="f-colour">Cover colour</span>
+            <div class="swatches mb-3" role="group" aria-labelledby="f-colour">
+                {% for value, name in [('#4a2c17', 'Leather brown'), ('#14213d', 'Navy'), ('#1f4d36', 'Forest green'), ('#5b1a2b', 'Burgundy'), ('#43285f', 'Purple'), ('#141414', 'Black')] %}
+                <button type="button" data-colour="{{ value }}" style="background:{{ value }}" aria-label="{{ name }}" title="{{ name }}"></button>
+                {% endfor %}
+            </div>
+            <button class="btn btn-primary" type="submit">Save</button>
+            <span class="small text-muted ms-2" role="status" id="c-status"></span>
+        </form>
+    </main>
+    {% include '_footer.html' %}
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app-common.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/mine.js') }}"></script>
+    <script>
+    (function () {
+        var $ = function (id) { return document.getElementById(id); };
+        var userName = {{ (user.name if user else '')|tojson }}, colour = '#4a2c17';
+        var swatches = document.querySelectorAll('[data-colour]');
+        function show(c) {
+            colour = c.colour || '#4a2c17';
+            $('cover').style.setProperty('--c', colour);
+            $('c-title').textContent = c.title || 'My Bible';
+            $('c-owner').textContent = c.owner || userName;
+            $('c-dedication').textContent = c.dedication || '';
+            $('c-dedication').hidden = !c.dedication;
+            swatches.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.colour === colour); });
+        }
+        function form() { return { title: $('f-title').value.trim(), owner: $('f-owner').value.trim(), dedication: $('f-dedication').value.trim(), colour: colour }; }
+        function read(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+        function paint() {
+            var c = MPBMine.get('cover') || {};
+            if (!$('c-form').contains(document.activeElement)) {
+                $('f-title').value = c.title || ''; $('f-owner').value = c.owner || userName; $('f-dedication').value = c.dedication || '';
+                show(c);
+            }
+            var high = read('bibleHighlights', {});
+            $('n-high').textContent = Object.keys(high).reduce(function (n, k) { return n + high[k].length; }, 0);
+            $('n-notes').textContent = read('bibleNotes', []).length;
+            $('n-lists').textContent = Object.keys(MPBMine.collections()).length;
+            var days = 0; for (var i = 1; i <= 30; i++) if ((MPBMine.get('j|' + i) || {}).done) days++;
+            $('n-days').textContent = days;
+        }
+        function local(value) {
+            // plain dates stay as typed; timestamps are shown in the reader's own time zone
+            if (typeof value === 'string' && value.length === 10) return value;
+            var d = new Date(value); if (isNaN(d)) return '';
+            d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10);
+        }
+        function events() {
+            var out = [];
+            function add(when, text, key) { var day = local(when); if (day && when) out.push({ day: day, text: text, key: key }); }
+            MPBMine.list('e|').forEach(function (e) { add(e.date, e.title, e.key); });
+            MPBMine.list('n|').forEach(function (n) { add(n.date, 'Sermon: ' + n.title); });
+            MPBMine.list('j|').forEach(function (j) { if (j.done) add(j.u, 'First 30 Days: day ' + j.key.slice(2)); });
+            MPBMine.list('c|').forEach(function (c) { add(c.u, 'Added ' + c.reference + ' to ' + c.key.split('|')[1]); });
+            read('bibleNotes', []).forEach(function (n) { add(n.created_at, 'Note on ' + n.reference + ': ' + n.text); });
+            read('biblePrayers', []).forEach(function (p) { add(p.created_at, 'Prayed: ' + p.text); if (p.answered) add(p.answered_at, 'Answered: ' + p.text); });
+            read('bibleBookmarks', []).forEach(function (b) { add(b.timestamp, 'Bookmarked ' + b.reference); });
+            return out.sort(function (a, b) { return b.day.localeCompare(a.day); });
+        }
+        var limit = 20;
+        function walk() {
+            var list = events(), today = local(new Date().toISOString()), box = $('timeline');
+            box.textContent = '';
+            list.slice(0, limit).forEach(function (e) {
+                var li = document.createElement('li'), small = document.createElement('small');
+                small.textContent = e.day; li.append(small, e.text);
+                if (e.key) {
+                    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Remove';
+                    b.onclick = function () { MPBMine.del(e.key); walk(); }; li.append(' ', b);
+                }
+                box.append(li);
+            });
+            if (list.length > limit) {
+                var more = document.createElement('button'); more.type = 'button'; more.textContent = 'Show more';
+                more.onclick = function () { limit += 20; walk(); }; box.append(more);
+            }
+            if (!list.length) box.textContent = 'Your notes, prayers and milestones will gather here.';
+            var past = list.filter(function (e) { return e.day.slice(5) === today.slice(5) && e.day < today; })[0];
+            $('memory').hidden = !past;
+            if (past) $('memory').textContent = 'On this day in ' + past.day.slice(0, 4) + ': ' + past.text;
+            var opened = {};
+            Object.keys(localStorage).forEach(function (k) { if (k.indexOf('reading_progress_') === 0) opened[k.split('_')[2]] = 1; });
+            var count = 0;
+            document.querySelectorAll('[data-slug]').forEach(function (a) { var on = !!opened[a.dataset.slug]; a.classList.toggle('read', on); if (on) count++; });
+            $('b-count').textContent = count + ' of 66';
+        }
+        $('m-form').onsubmit = function (ev) {
+            ev.preventDefault();
+            MPBMine.set('e|' + Date.now(), { title: this.elements.title.value.trim(), date: this.elements.date.value });
+            this.reset(); walk();
+        };
+        window.addEventListener('mpb:synced', walk);
+        walk();
+        swatches.forEach(function (b) { b.onclick = function () { colour = b.dataset.colour; show(form()); $('c-status').textContent = 'Press Save to keep it'; }; });
+        $('c-form').oninput = function () { show(form()); };
+        $('c-form').onsubmit = function (e) { e.preventDefault(); MPBMine.set('cover', form()); $('c-status').textContent = 'Saved'; };
+        window.addEventListener('mpb:synced', paint);
+        paint();
+    })();
+    </script>
+</body>
+</html>
