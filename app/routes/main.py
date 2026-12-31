@@ -1,3 +1,4 @@
+from app.search import search_bible
 """Home, search, contact and install pages."""
 from flask import Blueprint, render_template, request, session
 
@@ -30,9 +31,6 @@ def index():
 
 @bp.route("/search", methods=["GET", "POST"])
 def search():
-    api_key = Config.API_BIBLE_KEY or os.environ.get("API_KEY")
-    headers = {"api-key": api_key} if api_key else {}
-    
     search_results = None
     search_performed = False
     search_source = None
@@ -44,35 +42,9 @@ def search():
         query = request.args.get("query", "").strip()
     
     if query:
-        try:
-            search_bible_id = API_BIBLE_VERSIONS.get("en-niv", "78a9f6124f344018-01")
-            search_url = f"{Config.API_BIBLE_BASE}/bibles/{search_bible_id}/search"
-            response = requests.get(search_url, headers=headers, params={"query": query}, timeout=10)
-            
-            if response.status_code == 200:
-                data = response.json()
-                search_results = []
-                
-                if "data" in data and "verses" in data["data"]:
-                    for verse in data["data"]["verses"]:
-                        cleaned = clean_text(verse.get("text", ""))
-                        search_results.append({
-                            "text": cleaned,
-                            "reference": verse.get("reference", "")
-                        })
-                if search_results:
-                    search_source = "api_bible"
-            else:
-                search_results = []
-                print(f"Search API error: {response.status_code}")
-        except Exception as e:
-            print(f"Search error: {e}")
-            search_results = []
-
-        # Built-in KJV fallback - always available, no API key needed
-        if not search_results:
-            search_results = search_kjv(query, limit=30)
-            search_source = "kjv"
+        search_results = search_bible(query, limit=30)["results"]
+        search_performed = True
+        search_source = "kjv"
         search_performed = True
 
     daily_verse = get_daily_verse()

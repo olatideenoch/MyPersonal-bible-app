@@ -17,6 +17,7 @@ from app.bible.books import (
 from app.bible.intros import INTROS
 from app.bible.journey import JOURNEY
 from app.bible.verses import RANDOM_FALLBACK_VERSES, fetch_chapter_bibleapi_smart, psalm_title
+from app.search import search_bible
 from app.content import chapter_headings, get_commentary, search_kjv
 from app.services.audio import text_to_speech_voicerss
 from app.services.daily_verse import get_daily_verse
@@ -246,53 +247,12 @@ def api_daily_verse():
 @bp.route('/api/search', methods=['GET'])
 def api_search():
     query = request.args.get('q', '').strip()
-    limit = request.args.get('limit', 20, type=int)
-    
     if not query:
         return jsonify({'error': 'Missing search query parameter "q"'}), 400
-    
-    api_key = Config.API_BIBLE_KEY or os.environ.get("API_KEY")
-    headers = {"api-key": api_key} if api_key else {}
-    
-    try:
-        search_bible_id = API_BIBLE_VERSIONS.get("en-niv", "78a9f6124f344018-01")
-        search_url = f"{Config.API_BIBLE_BASE}/bibles/{search_bible_id}/search"
-        response = requests.get(search_url, headers=headers, params={"query": query, "limit": limit}, timeout=10)
-        
-        if response.status_code == 200:
-            data = response.json()
-            results = []
-            
-            if "data" in data and "verses" in data["data"]:
-                for verse in data["data"]["verses"]:
-                    cleaned = clean_text(verse.get("text", ""))
-                    results.append({
-                        "text": cleaned,
-                        "reference": verse.get("reference", "")
-                    })
-            
-            if results:
-                return jsonify({
-                    'query': query,
-                    'total': len(results),
-                    'results': results,
-                    'source': 'api_bible'
-                })
-            # else fall through to the built-in index
-        else:
-            print(f"Search API error: {response.status_code} - using built-in KJV index")
-            
-    except Exception as e:
-        print(f"Search API error: {e} - using built-in KJV index")
-
-    # Built-in KJV fallback - always available, no API key needed
-    results = search_kjv(query, limit=limit)
-    return jsonify({
-        'query': query,
-        'total': len(results),
-        'results': results,
-        'source': 'kjv'
-    })
+    found = search_bible(query, request.args.get('version', 'kjv'), request.args.get('scope', 'all'),
+                         request.args.get('sort', 'best'), request.args.get('limit', 20, type=int),
+                         request.args.get('offset', 0, type=int))
+    return jsonify(dict(found, query=query, source=found['version']))
 
 @bp.route('/api/verse/<book_name>/<int:chapter>/<int:verse>')
 def api_verse(book_name, chapter, verse):

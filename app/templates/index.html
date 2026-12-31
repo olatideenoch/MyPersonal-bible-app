@@ -1581,40 +1581,38 @@
 
     <section id="search" class="py-5 bg-light">
         <div class="container col-11">
-            <h2 class="text-center section-title mb-5">Search Scripture</h2>
-            <p class="text-center text-muted mb-4">Search for verses by keyword or phrase.</p>
+            <h2 class="text-center section-title mb-3">Search Scripture</h2>
+            <p class="text-center text-muted mb-4">Type a word, a phrase or a reference. Put "quotes" around words to match them exactly.</p>
             <div class="search-form reveal">
-                <form method="POST" action="{{ url_for('main.search') }}#search">
-                    <div class="input-group input-group-lg shadow-sm col-11">
-                        <span class="input-group-text bg-white"><i class="fas fa-search"></i></span>
-                        <input type="text" name="query" value="{{query}}" class="form-control border-start-0" placeholder="Search by keyword, verse, or phrase..." required>
-                        <button class="btn btn-success" type="submit">Search</button>
+                <form id="ss-form" method="POST" action="{{ url_for('main.search') }}#search" role="search">
+                    <div class="input-group input-group-lg shadow-sm">
+                        <input type="search" id="ss-input" name="query" value="{{query}}" class="form-control" placeholder="e.g. peace, or John 3:16" aria-label="Search the Bible" autocomplete="off" maxlength="100" required>
+                        <button class="btn btn-success" type="submit" aria-label="Search"><i class="fas fa-search" aria-hidden="true"></i><span class="d-none d-sm-inline ms-2">Search</span></button>
+                    </div>
+                    <div class="ss-filters">
+                        <select id="ss-version" class="form-select" aria-label="Translation"><option value="kjv">KJV</option><option value="web">WEB</option><option value="asv">ASV</option><option value="yoruba">Yorùbá</option></select>
+                        <select id="ss-scope" class="form-select" aria-label="Where to search"><option value="all">Whole Bible</option><option value="ot">Old Testament</option><option value="nt">New Testament</option><optgroup label="One book"><option value="genesis">Genesis</option><option value="exodus">Exodus</option><option value="leviticus">Leviticus</option><option value="numbers">Numbers</option><option value="deuteronomy">Deuteronomy</option><option value="joshua">Joshua</option><option value="judges">Judges</option><option value="ruth">Ruth</option><option value="1-samuel">1 Samuel</option><option value="2-samuel">2 Samuel</option><option value="1-kings">1 Kings</option><option value="2-kings">2 Kings</option><option value="1-chronicles">1 Chronicles</option><option value="2-chronicles">2 Chronicles</option><option value="ezra">Ezra</option><option value="nehemiah">Nehemiah</option><option value="esther">Esther</option><option value="job">Job</option><option value="psalms">Psalms</option><option value="proverbs">Proverbs</option><option value="ecclesiastes">Ecclesiastes</option><option value="song-of-solomon">Song of Solomon</option><option value="isaiah">Isaiah</option><option value="jeremiah">Jeremiah</option><option value="lamentations">Lamentations</option><option value="ezekiel">Ezekiel</option><option value="daniel">Daniel</option><option value="hosea">Hosea</option><option value="joel">Joel</option><option value="amos">Amos</option><option value="obadiah">Obadiah</option><option value="jonah">Jonah</option><option value="micah">Micah</option><option value="nahum">Nahum</option><option value="habakkuk">Habakkuk</option><option value="zephaniah">Zephaniah</option><option value="haggai">Haggai</option><option value="zechariah">Zechariah</option><option value="malachi">Malachi</option><option value="matthew">Matthew</option><option value="mark">Mark</option><option value="luke">Luke</option><option value="john">John</option><option value="acts">Acts</option><option value="romans">Romans</option><option value="1-corinthians">1 Corinthians</option><option value="2-corinthians">2 Corinthians</option><option value="galatians">Galatians</option><option value="ephesians">Ephesians</option><option value="philippians">Philippians</option><option value="colossians">Colossians</option><option value="1-thessalonians">1 Thessalonians</option><option value="2-thessalonians">2 Thessalonians</option><option value="1-timothy">1 Timothy</option><option value="2-timothy">2 Timothy</option><option value="titus">Titus</option><option value="philemon">Philemon</option><option value="hebrews">Hebrews</option><option value="james">James</option><option value="1-peter">1 Peter</option><option value="2-peter">2 Peter</option><option value="1-john">1 John</option><option value="2-john">2 John</option><option value="3-john">3 John</option><option value="jude">Jude</option><option value="revelation">Revelation</option></optgroup></select>
+                        <select id="ss-sort" class="form-select" aria-label="Order of results"><option value="best">Best match</option><option value="bible">Bible order</option></select>
                     </div>
                 </form>
-                {% if search_results %}
-                    {% if search_source == 'kjv' %}
-                    <div class="text-center mt-4">
-                        <span class="badge-soft"><i class="fas fa-book-bible me-1"></i>Results from the built-in KJV index</span>
-                    </div>
-                    {% endif %}
-                    <div class="mt-4 row g-4">
-                        {% for result in search_results %}
-                            <div class="col-11 col-md-6 col-lg-4">
-                                <div class="card p-4 shadow-sm">
-                                    <p class="verse-text mb-3">{{ result.text }}</p>
-                                    <p class="reference text-end mb-0">{{ result.reference }}</p>
-                                </div>
-                            </div>
-                        {% endfor %}
-                    </div>
-                {% elif search_performed %}
-                    <div class="alert alert-info text-center mt-4">
-                        <i class="fas fa-info-circle me-2"></i>No verses found. Try different keywords.
-                    </div>
-                {% endif %}
+                <div id="ss-chips" class="ss-chips" aria-label="Suggested and recent searches"></div>
+                <p id="ss-status" class="text-center mt-3" role="status">{% if search_performed and not search_results %}No verses found. Try different words.{% endif %}</p>
+                <div id="ss-results" class="row g-3">
+                    {% for result in search_results or [] %}
+                    <div class="col-12 col-md-6 col-lg-4"><div class="card ss-card p-3 h-100"><p class="verse-text">{{ result.text }}</p><p class="reference text-end mb-0">{{ result.reference }}</p></div></div>
+                    {% endfor %}
+                </div>
+                <div class="text-center mt-4"><button type="button" id="ss-more" class="btn btn-outline-secondary" hidden>Show more</button></div>
             </div>
         </div>
     </section>
+    <style>
+        .ss-filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ss-filters select{flex:1 1 140px}
+        .ss-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+        .ss-chips button{border:1px solid var(--border-color);border-radius:20px;background:var(--card-bg);color:var(--text-primary);padding:6px 14px}
+        .ss-card a{color:var(--accent-text);font-weight:700}.ss-card mark{background:#ffe08a;color:#2b1a05;padding:0 2px;border-radius:3px}
+    </style>
+    <script defer src="{{ url_for('static', filename='js/scripture-search.js') }}"></script>
 
     <section id="quick-lookup" class="py-5">
         <div class="container col-11">
