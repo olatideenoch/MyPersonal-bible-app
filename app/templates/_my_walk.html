@@ -21,8 +21,11 @@
           <button type="button" id="walk-save" class="mh-btn"><i class="fas fa-hands-praying" aria-hidden="true"></i>Save to prayer journal</button>
           <button type="button" id="walk-done" class="mh-btn"><i class="fas fa-check" aria-hidden="true"></i>Mark as read</button>
         </div>
-        <p class="walk-foot"><a href="/new-believers">New to faith? Start here</a> · <a href="/first-30-days">First 30 Days</a></p>
         <p role="status" class="mh-status walk-foot"><span id="walk-status"></span> <a href="/prayer-journal">Open prayer journal</a></p>
+      </div>
+      <div class="mh-actions walk-start">
+        <a class="mh-btn mh-btn-solid" href="/new-believers"><i class="fas fa-compass" aria-hidden="true"></i>New to faith? Start here</a>
+        <a class="mh-btn" href="/first-30-days"><i class="fas fa-calendar-check" aria-hidden="true"></i>First 30 Days</a>
       </div>
     </div>
   </div>
@@ -42,7 +45,8 @@
 #walk-question{font-size:1.2rem;font-style:italic;margin:16px 0;padding-left:14px;border-left:4px solid var(--accent-primary)}
 .walk-foot{margin:12px 0 0}
 .walk-foot a{color:var(--accent-text);font-weight:600}
-@media (max-width:575px){.walk-choices{grid-template-columns:1fr}}
+.walk-start{margin-top:18px}
+@media (max-width:575px){.walk-choices{grid-template-columns:1fr}.walk-start .mh-btn{width:100%}}
 </style>
 <script>
 (function () {

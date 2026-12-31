@@ -3,6 +3,7 @@
 <head>
     <!-- Colour palette (classic / pure black & white) - applied before first paint -->
     <script src="{{ url_for('static', filename='js/theme-palette.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/kjv-numbering.js') }}"></script>
     <!-- Prevent theme flash on page load - MUST be first -->
     <script>
         (function() {
@@ -724,6 +725,7 @@
         .theme-preview-mono .tp-dark  { background: #121212; } .theme-preview-mono .tp-dark i  { background: #d9d9d9; }
 
         /* ---------- My Saved Verses (highlights / bookmarks / notes) ---------- */
+        #pfSavedCard { scroll-margin-top: 90px; }
         .saved-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
         .saved-tab {
             background: var(--bg-tertiary); color: var(--text-primary);
@@ -763,6 +765,9 @@
         .saved-verse-text.pending { color: var(--text-muted); }
         .saved-note { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg-tertiary); color: var(--text-primary); white-space: pre-wrap; word-break: break-word; font-style: normal; }
         .saved-note-title { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 4px; }
+        .saved-more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 6px; }
+        .saved-more[hidden], .saved-more [hidden] { display: none; }
+        #savedShown { width: 100%; text-align: center; }
         .saved-empty { text-align: center; color: var(--text-muted); padding: 26px 10px; }
         .saved-empty i { display: block; font-size: 1.8rem; color: var(--accent-text); margin-bottom: 8px; }
 </style>
@@ -1063,6 +1068,11 @@
                     </div>
                 </div>
                 <div id="savedList" aria-live="polite"></div>
+                <div class="saved-more" id="savedMore" hidden>
+                    <span class="text-muted small" id="savedShown" role="status"></span>
+                    <button type="button" class="saved-tab" id="savedMoreBtn"></button>
+                    <button type="button" class="saved-tab" id="savedLessBtn">Show less</button>
+                </div>
             </div>
 
             <!-- Appearance: colour theme -->
@@ -1504,6 +1514,8 @@
                 const colorsEl = document.getElementById('savedColors');
                 let tab = 'highlights';
                 let colorFilter = '';
+                const PAGE = 10;
+                let limit = PAGE;
                 let data = { highlights: {}, colors: {}, labels: {}, bookmarks: [], notes: [] };
                 let bookOrder = [];               // [{name, slug}] in Bible order
                 const chapterCache = {};          // "slug|chapter" -> Promise<{verse: text}>
@@ -1655,6 +1667,18 @@
                     return '<div class="saved-empty"><i class="fas ' + icon + '"></i>' + msg + '</div>';
                 }
 
+                // Shows only the first `limit` matches and sets up the buttons under the list.
+                function page(rows) {
+                    const shown = Math.min(limit, rows.length), left = rows.length - shown;
+                    document.getElementById('savedMore').hidden = rows.length <= PAGE;
+                    document.getElementById('savedShown').textContent = 'Showing ' + shown + ' of ' + rows.length;
+                    const more = document.getElementById('savedMoreBtn');
+                    more.hidden = !left;
+                    more.textContent = 'Show ' + Math.min(PAGE, left) + ' more';
+                    document.getElementById('savedLessBtn').hidden = shown <= PAGE;
+                    return rows.slice(0, shown);
+                }
+
                 function render() {
                     const q = (searchEl && searchEl.value || '').trim().toLowerCase();
                     const hl = highlightItems(), bm = bookmarkItems(), nt = noteItems();
@@ -1674,7 +1698,7 @@
                                 : empty('fa-highlighter', 'No highlights yet. Tap a verse while reading to highlight it.');
                         }
                         let lastGroup = '';
-                        rows.forEach(function (i) {
+                        page(rows).forEach(function (i) {
                             const group = i.book + ' ' + i.chapter;
                             if (group !== lastGroup) { html += '<div class="saved-group">' + esc(group) + '</div>'; lastGroup = group; }
                             html += '<a class="saved-item c-' + esc(i.color) + '" href="' + link(i.book, i.chapter, i.verse) + '">' +
@@ -1688,7 +1712,7 @@
                             html = bm.length ? empty('fa-magnifying-glass', 'No bookmarks match.')
                                 : empty('fa-bookmark', 'No bookmarks yet. Tap the bookmark icon on any verse to save it.');
                         }
-                        rows.forEach(function (i) {
+                        page(rows).forEach(function (i) {
                             html += '<a class="saved-item" href="' + link(i.book, i.chapter, i.verse) + '">' +
                                 '<div class="saved-ref">' + esc(i.ref) + (i.when ? '<small>' + esc(String(i.when).slice(0, 10)) + '</small>' : '') + '</div>' +
                                 verseTextHtml(i) + '</a>';
@@ -1699,7 +1723,7 @@
                             html = nt.length ? empty('fa-magnifying-glass', 'No notes match.')
                                 : empty('fa-pen-to-square', 'No notes yet. Tap the pen icon on any verse to write your thoughts.');
                         }
-                        rows.forEach(function (i) {
+                        page(rows).forEach(function (i) {
                             html += '<a class="saved-item" href="' + link(i.book, i.chapter, i.verse) + '">' +
                                 '<div class="saved-ref">' + esc(i.ref) + (i.when ? '<small>' + esc(String(i.when).slice(0, 10)) + '</small>' : '') + '</div>' +
                                 verseTextHtml(i) +
@@ -1713,6 +1737,7 @@
                 document.querySelectorAll('[data-saved-tab]').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         tab = btn.getAttribute('data-saved-tab');
+                        limit = PAGE;
                         document.querySelectorAll('[data-saved-tab]').forEach(function (b) { b.classList.toggle('active', b === btn); });
                         render();
                     });
@@ -1720,11 +1745,18 @@
                 colorsEl.querySelectorAll('.saved-color').forEach(function (btn) {
                     btn.addEventListener('click', function () {
                         colorFilter = btn.getAttribute('data-color') || '';
+                        limit = PAGE;
                         colorsEl.querySelectorAll('.saved-color').forEach(function (b) { b.classList.toggle('active', b === btn); });
                         render();
                     });
                 });
-                if (searchEl) searchEl.addEventListener('input', render);
+                if (searchEl) searchEl.addEventListener('input', function () { limit = PAGE; render(); });
+                document.getElementById('savedMoreBtn').addEventListener('click', function () { limit += PAGE; render(); });
+                document.getElementById('savedLessBtn').addEventListener('click', function () {
+                    limit = PAGE;
+                    render();
+                    document.getElementById('pfSavedCard').scrollIntoView({ block: 'start' });
+                });
                 window.addEventListener('storage', function () { data = fromLocal(); render(); });
 
                 // book order first (for sorting + slugs), then the data

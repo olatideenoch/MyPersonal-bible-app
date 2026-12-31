@@ -39,7 +39,7 @@
 .margin-note{display:block;flex-basis:100%;width:100%;text-align:left;margin-top:8px;padding:6px 12px;background:transparent;border:0;border-left:3px solid var(--accent-primary);color:var(--text-muted);font-style:italic;font-size:.95rem;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}
 #versesContainer[data-margins="off"] .margin-note{display:none}
 @media (min-width:1200px){
-  .verse-item:has(.margin-note){display:grid!important;grid-template-columns:minmax(0,1fr) auto auto 260px;column-gap:8px;align-items:start}
+  .verse-item:has(.margin-note):not([style*="none"]){display:grid!important;grid-template-columns:minmax(0,1fr) auto auto 260px;column-gap:8px;align-items:start}
   #versesContainer:not([data-margins="off"]) .verse-item .margin-note{grid-column:4;grid-row:1;margin:0}
 }
 #mm-dialog{width:min(420px,92vw);border:1px solid var(--border-color);border-radius:18px;background:var(--card-bg);color:var(--text-primary);padding:22px}
@@ -162,6 +162,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 <script src="{{ url_for('static', filename='js/links.js') }}"></script>
+<script src="{{ url_for('static', filename='js/paragraph.js') }}"></script>
 <script src="{{ url_for('static', filename='js/redletters.js') }}"></script>
 {% if book.slug in ('job','psalms','proverbs','song-of-solomon','lamentations') %}<script src="{{ url_for('static', filename='js/poetry.js') }}"></script>{% endif %}
 {% if (('en-kjv' if substituted else selected_version) or '').startswith('en') %}<script src="{{ url_for('static', filename='js/words.js') }}"></script>{% endif %}

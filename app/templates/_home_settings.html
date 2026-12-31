@@ -39,11 +39,12 @@
   paintSwatches(prefs().accent || '');
   swatches.forEach(function (x) { x.onclick = function () { setAccent(x.dataset.accent); }; });
 
-  // Morning and Night set light or dark, the reader background and the accent together.
+  // Morning and Night set light or dark and the accent; the reader background follows the app theme.
   document.querySelectorAll('#home-settings [data-preset]').forEach(function (b) {
     b.onclick = function () {
       var night = b.dataset.preset === 'night', theme = night ? 'dark' : 'light', style = read('bibleReaderStyle', {});
-      style.paper = night ? 'night' : 'sepia';
+      style.paper = '';
+      style.v = 2;
       write('bibleReaderStyle', style);
       try { localStorage.setItem('bibleAppTheme', theme); } catch (e) {}
       document.documentElement.setAttribute('data-theme', theme);

@@ -1,4 +1,4 @@
-<details id="reader-style" class="mb-3"><summary><i class="fas fa-palette" aria-hidden="true"></i>My Bible style</summary><div class="rs-grid"><label>Background <select class="form-select form-select-sm" data-style="paper"><option value="">App theme</option><option value="sepia">Sepia</option><option value="sage">Sage</option><option value="night">Night blue</option><option value="rose">Rose</option></select></label><label>Typeface <select class="form-select form-select-sm" data-style="font"><option value="">App default</option><option value="serif">Book serif</option><option value="sans">Clean sans</option></select></label><label>Line spacing <select class="form-select form-select-sm" data-style="space"><option value="">Normal</option><option value="wide">Relaxed</option></select></label><label>Layout <select class="form-select form-select-sm" data-style="layout"><option value="">Verse by verse</option><option value="para">Paragraph (hides verse buttons)</option></select></label><label>Headings <select class="form-select form-select-sm" data-style="headings"><option value="">Show</option><option value="off">Hide</option></select></label><label>Margin notes <select class="form-select form-select-sm" data-style="margins"><option value="">Show</option><option value="off">Hide</option></select></label><label>Verse numbers <select class="form-select form-select-sm" data-style="numbers"><option value="">Show</option><option value="off">Hide</option></select></label></div></details>
+<details id="reader-style" class="mb-3"><summary><i class="fas fa-palette" aria-hidden="true"></i>My Bible style</summary><div class="rs-grid"><label>Background <select class="form-select form-select-sm" data-style="paper"><option value="">App theme</option><option value="sepia">Sepia</option><option value="sage">Sage</option><option value="night">Night blue</option><option value="rose">Rose</option></select></label><label>Typeface <select class="form-select form-select-sm" data-style="font"><option value="">App default</option><option value="serif">Book serif</option><option value="sans">Clean sans</option></select></label><label>Line spacing <select class="form-select form-select-sm" data-style="space"><option value="">Normal</option><option value="wide">Relaxed</option></select></label><label>Layout <select class="form-select form-select-sm" data-style="layout"><option value="">Verse by verse</option><option value="para">Paragraph (tap a verse for tools)</option></select></label><label>Headings <select class="form-select form-select-sm" data-style="headings"><option value="">Show</option><option value="off">Hide</option></select></label><label>Margin notes <select class="form-select form-select-sm" data-style="margins"><option value="">Show</option><option value="off">Hide</option></select></label><label>Verse numbers <select class="form-select form-select-sm" data-style="numbers"><option value="">Show</option><option value="off">Hide</option></select></label></div></details>
 <style>
 #reader-style{background:var(--card-bg);border:1px solid var(--border-color);border-radius:16px;box-shadow:var(--card-shadow);text-align:left}
 #reader-style summary{display:flex;align-items:center;gap:10px;padding:12px 18px;cursor:pointer;font-weight:600;color:var(--accent-text);list-style:none}
@@ -17,6 +17,13 @@
 #versesContainer[data-space="wide"] .verse-text{line-height:2.2}
 #versesContainer[data-layout="para"]{display:block}
 #versesContainer[data-layout="para"] :is(.verse-item,.verse-content){display:inline;padding:0;border:0;margin:0}
+/* beat the wide-screen margin-note grid, but leave the chapter filter able to hide verses */
+#versesContainer[data-layout="para"] .verse-item:not([style*="none"]){display:inline!important}
+#versesContainer[data-layout="para"] .verse-content{-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:4px;cursor:pointer}
+#versesContainer[data-layout="para"] .verse-content::after{content:' ';}
+#versesContainer[data-layout="para"] .verse-item.para-picked .verse-text{text-decoration:underline dotted var(--accent-primary) 2px;text-underline-offset:6px}
+#versesContainer[data-layout="para"] .verse-item:has(.bookmark-btn.bookmarked) .verse-content::after{content:' \f02e ';font:900 .75rem 'Font Awesome 6 Free';color:var(--accent-text)}
+#versesContainer[data-layout="para"] .verse-item:has(.note-btn.has-note) .verse-content::before{content:'\f5ad ';font:900 .75rem 'Font Awesome 6 Free';color:#4caf50}
 #versesContainer[data-layout="para"] .verse-item > :not(.verse-content){display:none}
 #versesContainer[data-headings="off"] .verse-heading:not(.my-heading),#versesContainer[data-numbers="off"] .verse-number{display:none}
 </style>
@@ -24,6 +31,14 @@
 document.addEventListener('DOMContentLoaded', function () {
   var key = 'bibleReaderStyle', box = document.getElementById('versesContainer'), style = {};
   try { style = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
+  // The Morning and Night presets used to change the background too. Put it back once.
+  try {
+    var accent = (JSON.parse(localStorage.getItem('bibleHome')) || {}).accent;
+    if (!style.v && ((style.paper === 'sepia' && accent === '#c05621') || (style.paper === 'night' && accent === '#2b6cb0'))) {
+      style.paper = ''; style.v = 2;
+      localStorage.setItem(key, JSON.stringify(style));
+    }
+  } catch (e) {}
   document.querySelectorAll('#reader-style select').forEach(function (s) {
     var name = s.dataset.style;
     s.value = style[name] || '';
@@ -31,6 +46,7 @@ document.addEventListener('DOMContentLoaded', function () {
     box.dataset[name] = s.value;
     s.onchange = function () {
       style[name] = box.dataset[name] = s.value;
+      style.v = 2;
       try { localStorage.setItem(key, JSON.stringify(style)); } catch (e) {}
     };
   });

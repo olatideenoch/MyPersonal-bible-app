@@ -762,3 +762,16 @@ footer a {
         gap: 3px !important;
     }
 }
+
+/* ---------- Simple pages (Where Do I Start, My Marks, Collections...) ---------- */
+/* The navbar is fixed, so start the content below it. */
+@media screen {
+    body > main.container.py-5 { padding-top: calc(76px + 2.5rem) !important; }
+}
+body > main.container.py-5 .col-card { padding: 28px 32px; margin-bottom: 24px; }
+body > main.container.py-5 .col-card h2 { margin-bottom: 10px; }
+body > main.container.py-5 .col-card :is(p, li) { line-height: 1.7; }
+body > main.container.py-5 .col-card li { margin-bottom: 8px; }
+@media (max-width: 575px) {
+    body > main.container.py-5 .col-card { padding: 20px 18px; }
+}
