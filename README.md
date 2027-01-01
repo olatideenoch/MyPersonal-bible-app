@@ -2,7 +2,7 @@
 
 A beautiful, user-friendly web application for reading, searching, and exploring the Holy Bible online. Built with Flask and designed to help you draw closer to God's Word every day with audio support for listening on the go.
 
-**Live Demo**: [https://mypersonal-bible-app.onrender.com](https://mypersonal-bible-app.onrender.com)
+**Live Demo**: [https://mypersbible.app](https://mypersbible.app)
 
 ## ✨ Features
 
@@ -150,8 +150,11 @@ VAPID_SUBJECT=mailto:you@example.com
 APP_PUSH_TOKEN=your_random_secret
 ```
 Then schedule a free daily trigger: the included GitHub Actions workflow
-(`.github/workflows/daily-verse-reminder.yml`) calls
-`/api/push/send?token=...` every morning — or use a free cron-job.org job.
+(`.github/workflows/daily-verse-reminder.yml`) calls `POST /api/push/send`
+every morning. Add two repository secrets: `APP_URL` (your site, no trailing
+slash) and `APP_PUSH_TOKEN` (same value as above). Use *Actions → Daily verse
+reminder → Run workflow* to test it. Prefer cron-job.org? Send a POST to
+`/api/push/send` with the header `Authorization: Bearer <APP_PUSH_TOKEN>`.
 If you skip this step, the bell button simply reports "not configured".
 
 5. **Get API Keys (Optional)** - *Unlock premium Bible versions*
@@ -562,3 +565,9 @@ Have questions, feedback, or interested in sponsorship?
 - Use the Contact Form on the live site
 - Email: mypersonalbibleapp@gmail.com
 - GitHub: @olatideenoch
+
+## Encrypting user data
+Set `DATA_ENCRYPTION_KEY` on the server (generate one with
+`python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`).
+Each user's file is encrypted the next time it is saved. Back up `sync_data/` first and
+keep the key safe: without it, encrypted data cannot be recovered.
