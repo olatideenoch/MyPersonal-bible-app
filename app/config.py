@@ -27,8 +27,9 @@ class Config:
     SITE_HOST = os.environ.get("SITE_HOST", "mypersbible.app").lower()
     OLD_HOSTS = tuple(
         h.strip().lower()
-        for h in os.environ.get("OLD_HOSTS", "mypersonal-bible-app.onrender.com").split(",")
-        if h.strip()
+        for h in os.environ.get(
+            "OLD_HOSTS", "mypersonal-bible-app.onrender.com,www.mypersbible.app").split(",")
+        if h.strip() and h.strip().lower() != os.environ.get("SITE_HOST", "mypersbible.app").lower()
     )
 
     # --- Google OAuth ---

@@ -5,7 +5,7 @@ Saved notes, highlights, plans and settings live in the browser under the OLD
 address, so a person arriving there gets a short "moving" page first, which
 hands that data to the new address (see templates/moving.html).
 """
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request
 
@@ -62,14 +62,22 @@ def receive_moved_data():
     """Runs on the new address. Accepts the browser data posted by moving.html,
     and only from the old address, so no other website can plant data."""
     allowed = {"https://" + host for host in current_app.config["OLD_HOSTS"]}
-    if request.headers.get("Origin") not in allowed:
-        abort(403)
+    origin = request.headers.get("Origin")
+    if origin in (None, "null"):  # some browsers and privacy tools hide it
+        parts = urlsplit(request.headers.get("Referer", ""))
+        origin = f"{parts.scheme}://{parts.netloc}"
     if (request.content_length or 0) > MAX_MOVE_BYTES:
         abort(413)
     request.max_form_memory_size = MAX_MOVE_BYTES
     path = request.form.get("next", "/")
     if not path.startswith("/") or path.startswith("//") or "\\" in path:
         path = "/"
+    if origin not in allowed:
+        # Take nothing, but never strand a reader on an error page. Their data
+        # stays at the old address and is offered again on the next visit there.
+        current_app.logger.warning("Move refused: Origin=%r Referer=%r",
+                                   request.headers.get("Origin"), request.headers.get("Referer"))
+        return redirect(path, code=303)
     page = render_template("moved.html", payload=request.form.get("data", "{}"), next_path=path,
                            old_push=request.form.get("old_push", ""))
     return page, 200, {"Cache-Control": "no-store"}
