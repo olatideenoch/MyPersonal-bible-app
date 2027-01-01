@@ -12,6 +12,8 @@ Each blueprint owns a slice of the URL map:
 
 
 def register_blueprints(app) -> None:
+    from app.domain import bp as domain_bp
+
     from .main import bp as main_bp
     from .meta import bp as meta_bp
     from .push import bp as push_bp
@@ -19,6 +21,7 @@ def register_blueprints(app) -> None:
     from .study import bp as study_bp
     from .user import bp as user_bp
 
+    app.register_blueprint(domain_bp)  # first: its redirect runs before anything else
     app.register_blueprint(main_bp)
     app.register_blueprint(reader_bp)
     app.register_blueprint(study_bp)

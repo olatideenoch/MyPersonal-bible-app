@@ -1,7 +1,7 @@
 # Sends the Verse of the Day to everyone who turned on reminders.
 #
 # One-time setup (GitHub repo -> Settings -> Secrets and variables -> Actions):
-#   APP_URL         e.g. https://your-app.onrender.com   (no trailing slash)
+#   APP_URL         e.g. https://mypersbible.app   (no trailing slash)
 #   APP_PUSH_TOKEN  the same value as APP_PUSH_TOKEN in your server's environment
 #
 # GitHub cron runs in UTC and can start a few minutes late.

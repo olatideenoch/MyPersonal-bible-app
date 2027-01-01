@@ -22,6 +22,15 @@ class Config:
     SECRET_KEY = os.environ.get("APP_SECRET_KEY")
     PERMANENT_SESSION_LIFETIME = timedelta(days=30)
 
+    # --- Web address ---
+    # The app's own domain, and older addresses that redirect to it (app/domain.py)
+    SITE_HOST = os.environ.get("SITE_HOST", "mypersbible.app").lower()
+    OLD_HOSTS = tuple(
+        h.strip().lower()
+        for h in os.environ.get("OLD_HOSTS", "mypersonal-bible-app.onrender.com").split(",")
+        if h.strip()
+    )
+
     # --- Google OAuth ---
     GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
     GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET")

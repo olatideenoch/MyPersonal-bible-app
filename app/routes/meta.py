@@ -49,6 +49,27 @@ def sitemap_xml():
     return Response(xml, mimetype="application/xml")
 
 
+# Lets the Android app open SITE_HOST full screen. The fingerprint is that of the
+# key that signed app/static/app/MyPersonalBible.apk.
+ANDROID_PACKAGE = "com.onrender.mypersonal_bible_app.twa"
+ANDROID_CERT_SHA256 = (
+    "59:3B:27:FB:54:B1:F5:8E:89:A6:CD:51:73:28:98:A2:"
+    "0C:91:00:4E:19:E7:7E:02:FA:99:A7:F3:0E:98:46:A1"
+)
+
+
+@bp.route("/.well-known/assetlinks.json")
+def asset_links():
+    return jsonify([{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": ANDROID_PACKAGE,
+            "sha256_cert_fingerprints": [ANDROID_CERT_SHA256],
+        },
+    }])
+
+
 @bp.route("/health")
 def health():
     return jsonify(status="ok"), 200

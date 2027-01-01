@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>MyPersonal Bible</title>
+</head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Georgia,serif;background:#1a0f00;color:#f2e8d0">
+    <p id="status" style="padding:24px">Bringing your notes across&hellip;</p>
+    <script>
+    (function () {
+        var next = {{ next_path | tojson }}, oldPush = {{ old_push | tojson }};
+        var incoming;
+        try { incoming = JSON.parse({{ payload | tojson }}); } catch (e) { incoming = {}; }
+
+        // Only adds what is missing; what is already here is never overwritten.
+        function merge(now, old, key) {
+            if (now === null || now === undefined) return old;
+            if (Array.isArray(now) && Array.isArray(old)) {
+                var id = function (x) { return typeof x === 'object' && x ? String(x.id || x.reference || x.created_at || JSON.stringify(x)) : String(x); };
+                var have = now.map(id);
+                return now.concat(old.filter(function (x) { return have.indexOf(id(x)) < 0; }));
+            }
+            if (typeof now === 'object' && typeof old === 'object' && old && !Array.isArray(old)) {
+                var out = Object.assign({}, now);
+                Object.keys(old).forEach(function (k) {
+                    // your headings, collections and notes: the newer change wins
+                    if (key === 'bibleMine') { if (!out[k] || old[k].u > out[k].u) out[k] = old[k]; }
+                    else out[k] = merge(out[k], old[k], key);
+                });
+                return out;
+            }
+            return now;
+        }
+
+        try {
+            // Once only, so something deleted here later is not brought back by an old link
+            if (!localStorage.getItem('mpbMovedIn')) {
+                Object.keys(incoming).forEach(function (key) {
+                    if (!/^(bible|reading_progress_)/.test(key)) return;
+                    var raw = incoming[key], mine = localStorage.getItem(key);
+                    if (mine === null) return localStorage.setItem(key, raw);
+                    var a, b;
+                    try { a = JSON.parse(mine); b = JSON.parse(raw); } catch (e) { return; }
+                    if (a && typeof a === 'object') localStorage.setItem(key, JSON.stringify(merge(a, b, key)));
+                });
+                if (oldPush) localStorage.setItem('mpbOldPush', oldPush);
+                localStorage.setItem('mpbMovedIn', '1');
+            }
+        } catch (e) {
+            document.getElementById('status').textContent =
+                'Your saved items could not be copied (storage may be full or blocked). They are still safe on your device.';
+            return;
+        }
+        location.replace(next);
+    })();
+    </script>
+</body>
+</html>

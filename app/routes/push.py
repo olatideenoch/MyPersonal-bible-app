@@ -72,6 +72,12 @@ def api_push_subscribe():
     with PUSH_SUBS_LOCK:
         every = _load_push_subs()
         old = next((s for s in every if s.get('endpoint') == endpoint), {})
+        # The same phone, subscribed earlier at the old web address: take over its
+        # settings and sent log so nothing arrives twice
+        replaces = body.get('replaces')
+        if enabled and isinstance(replaces, str) and replaces != endpoint:
+            old = old or next((s for s in every if s.get('endpoint') == replaces), {})
+            every = [s for s in every if s.get('endpoint') != replaces]
         hour = body.get('hour', old.get('hour', 6))
         hour = hour if isinstance(hour, int) and 0 <= hour <= 23 else 6
         subs = [s for s in every if s.get('endpoint') != endpoint]

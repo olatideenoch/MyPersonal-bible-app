@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>MyPersonal Bible has moved</title>
+    <link rel="canonical" href="{{ target }}">
+    <noscript><meta http-equiv="refresh" content="0; url={{ target }}"></noscript>
+</head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Georgia,serif;background:#1a0f00;color:#f2e8d0">
+    <div style="padding:24px">
+        <h1 style="font-size:1.6rem">MyPersonal Bible has a new home</h1>
+        <p>Taking you and your saved notes to <a href="{{ target }}" style="color:#e8c27a">{{ config.SITE_HOST }}</a>&hellip;</p>
+    </div>
+    <form id="move" method="post" action="{{ site }}/moved">
+        <input type="hidden" name="data">
+        <input type="hidden" name="next">
+        <input type="hidden" name="old_push">
+    </form>
+    <script>
+    (function () {
+        var site = {{ site | tojson }};
+        var path = location.pathname + location.search + location.hash;
+        var data = {}, found = false, pushOn = false;
+        // Sync bookkeeping and the reminder switch belong to one address only
+        var skip = /^(bibleSync|bibleDailySync$|bibleDailyPosted$|biblePushReminders$)/;
+        try {
+            for (var i = 0; i < localStorage.length; i++) {
+                var key = localStorage.key(i);
+                if (/^(bible|reading_progress_)/.test(key) && !skip.test(key)) {
+                    data[key] = localStorage.getItem(key);
+                    found = true;
+                }
+            }
+            pushOn = localStorage.getItem('biblePushReminders') === 'on';
+        } catch (e) { /* storage blocked: nothing to carry over */ }
+
+        function go(endpoint) {
+            if (!found) return location.replace(site + path);
+            var form = document.getElementById('move');
+            form.elements.data.value = JSON.stringify(data);
+            form.elements.next.value = path;
+            form.elements.old_push.value = endpoint || '';
+            form.submit();
+        }
+
+        if (!pushOn || !navigator.serviceWorker) return go('');
+        var done = false;
+        function once(endpoint) { if (!done) { done = true; go(endpoint); } }
+        setTimeout(function () { once(''); }, 2000);
+        navigator.serviceWorker.getRegistration()
+            .then(function (reg) { return reg && reg.pushManager.getSubscription(); })
+            .then(function (sub) { once(sub && sub.endpoint); })
+            .catch(function () { once(''); });
+    })();
+    </script>
+</body>
+</html>

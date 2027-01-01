@@ -684,7 +684,7 @@ window.MPBWipe = function (marker) {
         // Footer
         ctx.fillStyle = tpl.footer;
         ctx.font = tpl.footerFont;
-        ctx.fillText('mypersonal-bible-app.onrender.com', width / 2, 990);
+        ctx.fillText('mypersbible.app', width / 2, 990);
 
         return canvas;
     }
@@ -1560,6 +1560,9 @@ window.MPBWipe = function (marker) {
                 body.last_read = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
             }
         } catch (e) { /* no log yet */ }
+        // a subscription made at the old web address, for the server to retire
+        const old = localStorage.getItem('mpbOldPush');
+        if (old) body.replaces = old;
         return JSON.stringify(body);
     }
 
@@ -1733,6 +1736,15 @@ window.MPBWipe = function (marker) {
     }
 
     async function initNotices() {
+        // Notification permission belongs to one web address, so people who had
+        // reminders at the old one are asked to switch them on here
+        if (localStorage.getItem('mpbOldPush') && localStorage.getItem(PUSH_STATE_KEY) !== 'on' && pushSupported()) {
+            showNotice({
+                id: 'moved-address', title: 'We have a new address',
+                body: 'MyPersonal Bible now lives at mypersbible.app. Please turn your notifications on again here.',
+                url: '/', starts_in: 0, ends_in: 86400
+            });
+        }
         try {
             const res = await fetch('/api/notices?tz=' + (-new Date().getTimezoneOffset()));
             if (!res.ok) return;
