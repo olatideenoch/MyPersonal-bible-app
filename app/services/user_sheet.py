@@ -11,6 +11,10 @@ import requests
 from app.config import Config
 
 
+def _log(message: str) -> None:
+    print(f"User sheet: {message}", flush=True)  # flush: show in Render's logs at once
+
+
 def enabled() -> bool:
     return bool(Config.SHEET_WEBHOOK_URL and Config.SHEET_WEBHOOK_SECRET)
 
@@ -18,6 +22,7 @@ def enabled() -> bool:
 def call(action: str, email: str, **fields):
     """Returns the script's JSON reply, or None if it could not be reached."""
     if not enabled():
+        _log("not set up: add SHEET_WEBHOOK_URL and SHEET_WEBHOOK_SECRET")
         return None
     try:
         res = requests.post(
@@ -25,16 +30,25 @@ def call(action: str, email: str, **fields):
             json={"secret": Config.SHEET_WEBHOOK_SECRET, "action": action, "email": email, **fields},
             timeout=15,
         )
+    except requests.RequestException as e:
+        _log(f"could not reach the script for '{action}': {e.__class__.__name__}")
+        return None
+    try:
         reply = res.json()
-        if reply.get("ok"):
-            return reply
-        print(f"User sheet refused '{action}': {reply.get('error')}")
-    except (requests.RequestException, ValueError) as e:
-        print(f"User sheet unreachable for '{action}': {e.__class__.__name__}")
+    except ValueError:
+        _log(f"'{action}' got a web page back (HTTP {res.status_code}). Check that the URL ends in /exec "
+             "and the deployment's 'Who has access' is 'Anyone'")
+        return None
+    if reply.get("ok"):
+        _log(f"'{action}' saved")
+        return reply
+    _log(f"script refused '{action}': {reply.get('error')} (is SECRET the same in both places?)")
     return None
 
 
 def call_later(action: str, email: str, **fields) -> None:
     """Same, without making the reader wait."""
-    if enabled():
+    if not enabled():
+        _log("not set up: add SHEET_WEBHOOK_URL and SHEET_WEBHOOK_SECRET")
+    else:
         threading.Thread(target=call, args=(action, email), kwargs=fields, daemon=True).start()

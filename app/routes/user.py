@@ -22,6 +22,26 @@ from app.config import Config
 
 bp = Blueprint('user', __name__)
 
+def _record_reader():
+    user = session.get('user') or {}
+    if user_sheet.enabled() and user.get('email'):
+        session['recorded'] = True
+        user_sheet.call_later('signin', user['email'], name=user.get('name'))
+    elif user:
+        user_sheet.call_later('signin', user.get('email', ''))  # logs why nothing is saved
+
+@bp.before_app_request
+def check_signed_in_reader():
+    """Signs out old sessions when SESSION_VERSION changes, and records readers
+    who were already signed in before the list existed."""
+    if 'user' not in session or request.path.startswith('/static/'):
+        return
+    if Config.SESSION_VERSION and session.get('version') != Config.SESSION_VERSION:
+        if request.endpoint != 'user.google_callback':
+            session.clear()
+    elif user_sheet.enabled() and not session.get('recorded'):
+        _record_reader()
+
 @bp.route('/login/google')
 def google_login():
     """Initiate Google OAuth"""
@@ -68,7 +88,8 @@ def google_callback():
             'picture': user_info.get('picture', '')
         }
         session.permanent = True
-        user_sheet.call_later('signin', session['user']['email'], name=session['user']['name'])
+        session['version'] = Config.SESSION_VERSION
+        _record_reader()
         
         print(f"Login successful: {user_info.get('email')}")
         return redirect(url_for('main.index'))

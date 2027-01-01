@@ -67,6 +67,9 @@ class Config:
     SHEET_WEBHOOK_URL = os.environ.get("SHEET_WEBHOOK_URL")
     SHEET_WEBHOOK_SECRET = os.environ.get("SHEET_WEBHOOK_SECRET")
 
+    # Set or change this value in Render to sign everybody out once
+    SESSION_VERSION = os.environ.get("SESSION_VERSION", "")
+
     # --- Storage ---
     # Points at a Render Persistent Disk mount in production (set SYNC_DATA_DIR
     # in the Render dashboard, e.g. /var/data/sync_data) so user data survives
