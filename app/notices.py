@@ -26,6 +26,10 @@ def announcements(local):
                         "A new year starts tonight",
                         "Choose your %d reading plan now, so you are ready on day one." % year,
                         "/plans#year-plans"))
+    out.append(_msg("new-home-2027", "news", at(2027, 1, 1, 13), 3 * 24,
+                    "We have moved to mypersbible.app",
+                    "Same Bible, new address. Tap to see how to update your app and keep your notes.",
+                    "/install#whats-new"))
     out.append(_msg("features-year-plans", "news", at(2027, 1, 2, 9), 48,
                     "New: full-year reading plans",
                     "Five plans for 2027, and new reminders you can switch on or off on your Profile page.",

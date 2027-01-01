@@ -171,6 +171,18 @@
             <p class="text-muted">Get the app on your Android phone in four easy steps.</p>
         </div>
 
+        <div id="whats-new" class="alert mb-4" style="background: var(--border); border: 1px solid var(--accent); scroll-margin-top: 90px;">
+            <h5 class="mb-2"><i class="fas fa-bullhorn me-2" aria-hidden="true"></i>Used the app before? Read this</h5>
+            <p class="mb-2">MyPersonal Bible now lives at <strong>mypersbible.app</strong>.</p>
+            <ul class="mb-0 ps-3">
+                <li class="mb-1"><strong>Installed from the APK:</strong> download it again below and install it over your old app. If Android refuses, back up your notes, uninstall the old app, then install.</li>
+                <li class="mb-1"><strong>Added from your browser:</strong> remove the old icon, open mypersbible.app in Chrome and choose <em>Install app</em>.</li>
+                <li class="mb-1"><strong>Your notes:</strong> if any are missing, <a href="https://{{ config.OLD_HOSTS[0] if config.OLD_HOSTS else config.SITE_HOST }}/">bring them across from the old address</a>.</li>
+                <li class="mb-1"><strong>Signed-in readers:</strong> sign in once more.</li>
+                <li><strong>Reminders:</strong> tap the bell to turn them on again.</li>
+            </ul>
+        </div>
+
         <!-- Step 1 -->
         <div class="d-flex align-items-start gap-3 mb-4">
             <div class="step-icon">1</div>
@@ -180,7 +192,7 @@
                 <a href="{{ url_for('static', filename='app/MyPersonalBible.apk') }}" class="btn btn-primary btn-lg" download>
                     <i class="fas fa-download me-2"></i>Download APK
                 </a>
-                <p class="small text-muted mt-1">Size: ~3 MB • Version 1.0</p>
+                <p class="small text-muted mt-1">Size: about 2 MB • Updated January 2027</p>
             </div>
         </div>
 
@@ -217,7 +229,7 @@
 
         <hr>
         <div class="text-center">
-            <p class="small text-muted mb-2">This app works on Android 5.0 and above. No personal data is collected.</p>
+            <p class="small text-muted mb-2">This app works on Android 5.0 and above. You can read without an account; if you sign in, your name, email and saved items are kept so they can sync.</p>
             <a href="{{ url_for('main.index') }}" class="btn btn-outline-primary">
                 <i class="fas fa-arrow-left me-2"></i>Back to Home
             </a>

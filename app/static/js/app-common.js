@@ -1736,6 +1736,15 @@ window.MPBWipe = function (marker) {
     }
 
     async function initNotices() {
+        // Someone who comes straight to the new address has not brought their
+        // saved items yet; one visit to the old address does that
+        if (location.hostname === 'mypersbible.app' && !localStorage.getItem('mpbMovedIn')) {
+            showNotice({
+                id: 'bring-notes', title: 'Used MyPersonal Bible before?',
+                body: 'Your notes and highlights are safe. Tap Open to bring them to our new address.',
+                url: 'https://mypersonal-bible-app.onrender.com/', starts_in: 0, ends_in: 86400
+            });
+        }
         // Notification permission belongs to one web address, so people who had
         // reminders at the old one are asked to switch them on here
         if (localStorage.getItem('mpbOldPush') && localStorage.getItem(PUSH_STATE_KEY) !== 'on' && pushSupported()) {
@@ -1755,6 +1764,57 @@ window.MPBWipe = function (marker) {
                 setTimeout(function () { showNotice(n); }, wait);
             });
         } catch (e) { /* offline */ }
+    }
+
+    /* ---------- "What's new" box: shown on two visits, then never again ---------- */
+    function initWhatsNew() {
+        const KEY = 'mpbNews-2027-new-home', TIMES = 2;
+        if (location.pathname === '/install') return;  // that page says it all already
+        function read(store) { try { return Number(store.getItem(KEY)) || 0; } catch (e) { return TIMES; } }
+        // once per visit, not once per page
+        if (read(localStorage) >= TIMES || read(sessionStorage)) return;
+
+        function show() {
+            // wait our turn behind the welcome window and the version chooser
+            if (document.querySelector('.modal.show, .vp-overlay')) return setTimeout(show, 1000);
+            try {
+                localStorage.setItem(KEY, read(localStorage) + 1);
+                sessionStorage.setItem(KEY, 1);
+            } catch (e) { return; }  // could not count it, so do not risk showing it for ever
+
+            const before = document.activeElement;
+            const shade = document.createElement('div');
+            shade.id = 'whats-new-popup';
+            shade.style.cssText = 'position:fixed;inset:0;z-index:1060;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.5)';
+            shade.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="whats-new-title" style="width:100%;max-width:340px;max-height:90vh;overflow:auto;padding:22px;border-radius:18px;text-align:center;background:var(--card-bg,#fff);color:var(--text-primary,#222);border:2px solid var(--accent-primary,#9a6a1e);box-shadow:0 20px 50px rgba(0,0,0,.4)">'
+                + '<h2 id="whats-new-title" style="font-size:1.25rem;font-weight:700">&#127881; What&rsquo;s new</h2>'
+                + '<p class="mb-2">We have a new home:<br><strong>mypersbible.app</strong></p>'
+                + '<p>Plus better Scripture search, with filters and highlighted words.</p>'
+                + '<a class="btn btn-primary w-100 mb-2" href="/install#whats-new">Used the app before? See what to do</a>'
+                + '<button type="button" class="btn btn-outline-secondary w-100">Got it</button></div>';
+            function close() {
+                shade.remove();
+                document.removeEventListener('keydown', keys);
+                if (before && before.focus) before.focus();
+            }
+            function keys(e) {
+                if (e.key === 'Escape') return close();
+                if (e.key !== 'Tab') return;
+                // keep the keyboard inside the box while it is open
+                const items = shade.querySelectorAll('a, button');
+                const next = e.shiftKey ? items[0] : items[items.length - 1];
+                if (document.activeElement === next || !shade.contains(document.activeElement)) {
+                    e.preventDefault();
+                    (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+                }
+            }
+            shade.addEventListener('click', function (e) { if (e.target === shade) close(); });
+            shade.querySelector('button').addEventListener('click', close);
+            document.addEventListener('keydown', keys);
+            document.body.appendChild(shade);
+            shade.querySelector('button').focus();
+        }
+        setTimeout(show, 2500);
     }
 
     /* ---------- Scroll reveal (subtle fade-up) ---------- */
@@ -2288,6 +2348,7 @@ window.MPBWipe = function (marker) {
     // Tell the server about reading done on this visit, so no streak nudge follows it.
     document.addEventListener('visibilitychange', function () { if (document.hidden) pushResync(); });
     initNotices();
+    initWhatsNew();
     hookStorage();
     startAutoSync();
     if (window.MPB_BOOK_SLUGS === undefined) {

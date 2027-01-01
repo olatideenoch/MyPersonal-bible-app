@@ -63,6 +63,10 @@ class Config:
     # Secret token required to trigger the daily push (e.g. from a free cron)
     APP_PUSH_TOKEN = os.environ.get("APP_PUSH_TOKEN")
 
+    # --- List of signed-in readers (Google Sheet, see docs/google-sheet-users.gs) ---
+    SHEET_WEBHOOK_URL = os.environ.get("SHEET_WEBHOOK_URL")
+    SHEET_WEBHOOK_SECRET = os.environ.get("SHEET_WEBHOOK_SECRET")
+
     # --- Storage ---
     # Points at a Render Persistent Disk mount in production (set SYNC_DATA_DIR
     # in the Render dashboard, e.g. /var/data/sync_data) so user data survives

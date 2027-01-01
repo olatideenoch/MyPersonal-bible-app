@@ -17,10 +17,34 @@
       <label class="d-block mb-1"><input type="checkbox" class="form-check-input me-2" data-notify="weekly">Sunday look back at your week (5pm)</label>
       <label class="d-block mb-1"><input type="checkbox" class="form-check-input me-2" data-notify="news">New month, holidays and new features</label>
       <span class="mh-status">They arrive only while the daily reminder (bell icon) is on.</span></div>
+    {% if session.get('user') and config.SHEET_WEBHOOK_URL %}
+    <div class="mh-setting mh-wide"><p class="mh-label">Email</p>
+      <label class="d-block mb-1"><input type="checkbox" class="form-check-input me-2" id="mh-updates" disabled>Email me news and updates about MyPersonal Bible</label>
+      <span id="mh-updates-status" class="mh-status" role="status"></span></div>
+    <script>
+    (function () {
+      var box = document.getElementById('mh-updates'), say = document.getElementById('mh-updates-status');
+      function ask(options) {
+        return fetch('/api/email-updates', options).then(function (r) { if (!r.ok) throw r; return r.json(); });
+      }
+      ask().then(function (d) { box.checked = d.on; box.disabled = false; })
+        .catch(function () { say.textContent = 'This choice cannot be loaded right now.'; });
+      box.onchange = function () {
+        var on = box.checked;
+        box.disabled = true;
+        ask({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: on }) })
+          .then(function () { say.textContent = 'Saved.'; })
+          .catch(function () { box.checked = !on; say.textContent = 'Could not save. Try again.'; })
+          .then(function () { box.disabled = false; });
+      };
+    })();
+    </script>
+    {% endif %}
     <div class="mh-setting mh-wide"><p class="mh-label">Show on the home page</p><div id="mh-show"></div></div>
     <div class="mh-setting mh-wide mh-data"><p class="mh-label">Your data</p>
       <label class="d-flex align-items-center gap-2 mb-3"><input type="checkbox" id="mh-red" class="form-check-input m-0"> Show the words of Jesus in red (KJV and WEB)</label>
       <div class="mh-actions"><button type="button" id="mh-export" class="mh-btn"><i class="fas fa-download" aria-hidden="true"></i>Back up to a file</button><label class="mh-btn"><i class="fas fa-upload" aria-hidden="true"></i>Restore from a file<input type="file" id="mh-import" accept="application/json,.json" class="visually-hidden"></label><button type="button" id="mh-delete" class="mh-btn mh-btn-danger">Delete all my data</button></div>
+      {% if config.OLD_HOSTS %}<p class="mt-2 mb-0"><a href="https://{{ config.OLD_HOSTS[0] }}/">Missing notes from our old address? Bring them across</a></p>{% endif %}
       <span id="mh-delete-status" class="mh-status" role="status"></span></div>
   </div>
 </div>

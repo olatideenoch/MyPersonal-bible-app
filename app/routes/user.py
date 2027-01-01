@@ -1,6 +1,7 @@
 """Account: Google OAuth, data sync, streaks, Bible-in-a-Year, profile, export."""
 import secrets
 from app.services.storage import user_lock
+from app.services import user_sheet
 from flask import Blueprint, jsonify, redirect, render_template, request, send_file, session, url_for
 
 import datetime as dt
@@ -67,6 +68,7 @@ def google_callback():
             'picture': user_info.get('picture', '')
         }
         session.permanent = True
+        user_sheet.call_later('signin', session['user']['email'], name=session['user']['name'])
         
         print(f"Login successful: {user_info.get('email')}")
         return redirect(url_for('main.index'))
@@ -154,6 +156,8 @@ def delete_my_data():
     with user_lock(user_id):
         if not save_user_sync_data(user_id, {'wiped': marker}):
             return jsonify({'error': 'Failed to delete'}), 500
+    if session['user'].get('email'):
+        user_sheet.call_later('delete', session['user']['email'])
     return jsonify({'success': True, 'wipe': marker})
 
 @bp.route('/api/sync', methods=['GET'])
@@ -296,6 +300,23 @@ def get_user():
             'picture': user.get('picture', '')
         })
     return jsonify({'authenticated': False})
+
+@bp.route('/api/email-updates', methods=['GET', 'POST'])
+def email_updates():
+    """The signed-in reader's own "Email me updates" choice."""
+    user = session.get('user')
+    if not user:
+        return jsonify({'error': 'Sign in first'}), 401
+    if request.method == 'GET':
+        reply = user_sheet.call('get', user['email'])
+    else:
+        body = request.get_json(silent=True)  # JSON only: other sites cannot send it
+        if not isinstance(body, dict) or not isinstance(body.get('on'), bool):
+            return jsonify({'error': 'Bad request'}), 400
+        reply = user_sheet.call('updates', user['email'], name=user['name'], on=body['on'])
+    if reply is None:
+        return jsonify({'error': 'Not available right now'}), 503
+    return jsonify({'on': bool(reply.get('updates', request.method == 'POST' and body['on']))})
 
 @bp.route('/api/export', methods=['GET'])
 def api_export():
