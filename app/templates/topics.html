@@ -22,11 +22,11 @@
     <meta property="og:type" content="website">
     <meta property="og:title" content="Bible Topics - MyPersonal Bible">
     <meta property="og:description" content="Curated Scripture collections for every season of life.">
-    <meta property="og:url" content="{{ request.url }}">
-    <meta property="og:image" content="{{ url_for('static', filename='img/app-icon.jpg', _external=True) }}">
-    <link rel="canonical" href="{{ request.url }}">
-    <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='img/app-icon.jpg') }}">
-    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon.jpg') }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:image" content="{{ site_url('/static/img/og-image.png') }}">
+    <link rel="canonical" href="{{ canonical_url }}">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='img/icon-96.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/icon-180.png') }}">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
     <meta name="theme-color" content="#3d2205">
     <meta name="apple-mobile-web-app-capable" content="yes">

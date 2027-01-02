@@ -5,6 +5,7 @@ Provides the application factory used by the production entry point
 """
 from flask import Flask
 
+from . import seo
 from .config import Config, ensure_storage_dirs
 from .domain import force_https_on_site_host
 
@@ -19,6 +20,7 @@ def create_app(config_object=None) -> Flask:
     from .routes import register_blueprints
 
     register_blueprints(app)
+    seo.init_app(app)
     app.wsgi_app = force_https_on_site_host(app.wsgi_app, app.config["SITE_HOST"])
 
     return app

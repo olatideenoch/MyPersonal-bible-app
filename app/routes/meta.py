@@ -1,9 +1,10 @@
 """Site-wide routes: robots.txt, sitemap, health check, offline page, service worker."""
-import datetime as dt
+from xml.sax.saxutils import escape
 
 from flask import Blueprint, Response, current_app, jsonify, send_from_directory, url_for
 
 from app.bible.books import BIBLE_BOOKS
+from app.seo import site_url
 
 bp = Blueprint("meta", __name__)
 
@@ -17,29 +18,19 @@ def robots_txt():
 
 @bp.route("/sitemap.xml")
 def sitemap_xml():
-    pages = [
-        url_for("main.index", _external=True),
-        url_for("main.contact", _external=True),
-        url_for("main.about", _external=True),
-        url_for("main.install_guide", _external=True),
-        url_for("main.search", _external=True),
-        url_for("study.reading_plans_page", _external=True),
-        url_for("study.topics_page", _external=True),
-        url_for("study.quiz_page", _external=True),
-        url_for("reader.compare_page", _external=True),
-        url_for("study.devotional_page", _external=True),
-        url_for("study.prayer_journal_page", _external=True),
-        url_for("study.bible_in_a_year", _external=True),
-        url_for("user.continue_reading_page", _external=True),
-        url_for("study.memorize_page", _external=True),
-    ]
-    pages.extend(url_for("reader.books", book_slug=book["slug"], _external=True) for book in BIBLE_BOOKS)
-    lastmod = dt.date.today().isoformat()
-    xml_urls = "\n".join(
-        f"    <url>\n      <loc>{page}</loc>\n      <lastmod>{lastmod}</lastmod>\n"
-        f"      <changefreq>weekly</changefreq>\n      <priority>0.7</priority>\n    </url>"
-        for page in pages
-    )
+    """Public pages only, plus every book and chapter. No lastmod: we have no
+    real change dates, and Google ignores ones that are always today."""
+    paths = [url_for(endpoint) for endpoint in (
+        "main.index", "main.about", "main.contact", "main.install_guide",
+        "reader.new_believers", "reader.first_30_days", "reader.compare_page",
+        "study.reading_plans_page", "study.bible_in_a_year", "study.devotional_page",
+        "study.topics_page", "study.quiz_page",
+    )]
+    for book in BIBLE_BOOKS:
+        paths.append(url_for("reader.books", book_slug=book["slug"]))
+        paths.extend(url_for("reader.books", book_slug=book["slug"], chapter=chapter)
+                     for chapter in range(1, book["chapters"] + 1))
+    xml_urls = "\n".join(f"    <url><loc>{escape(site_url(path))}</loc></url>" for path in paths)
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -47,6 +38,11 @@ def sitemap_xml():
         "</urlset>"
     )
     return Response(xml, mimetype="application/xml")
+
+
+@bp.route("/favicon.ico")
+def favicon():
+    return send_from_directory(current_app.static_folder, "favicon.ico", mimetype="image/vnd.microsoft.icon")
 
 
 # Lets the Android app open SITE_HOST full screen. The fingerprint is that of the

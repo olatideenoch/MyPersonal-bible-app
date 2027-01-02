@@ -26,18 +26,18 @@
     <meta property="og:type" content="website">
     <meta property="og:title" content="Contact - MyPersonal Bible">
     <meta property="og:description" content="Contact MyPersonal Bible for questions, feedback, or support. Reach out about Bible reading, audio playback, or app ideas.">
-    <meta property="og:url" content="{{ request.url }}">
-    <meta property="og:image" content="{{ url_for('static', filename='img/app-icon.jpg', _external=True) }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:image" content="{{ site_url('/static/img/og-image.png') }}">
     <meta property="og:site_name" content="MyPersonal Bible">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Contact - MyPersonal Bible">
     <meta name="twitter:description" content="Contact MyPersonal Bible for questions, feedback, or support. Reach out about Bible reading, audio playback, or app ideas.">
-    <meta name="twitter:image" content="{{ url_for('static', filename='img/app-icon.jpg', _external=True) }}">
-    <link rel="canonical" href="{{ request.url }}">
+    <meta name="twitter:image" content="{{ site_url('/static/img/og-image.png') }}">
+    <link rel="canonical" href="{{ canonical_url }}">
     
     <!-- Favicon & App Icons -->
-    <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='img/app-icon.jpg') }}">
-    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/app-icon.jpg') }}">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='img/icon-96.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/icon-180.png') }}">
 
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
     

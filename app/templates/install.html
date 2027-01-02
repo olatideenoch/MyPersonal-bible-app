@@ -26,14 +26,15 @@
     <meta property="og:type" content="website">
     <meta property="og:title" content="Install Android App - MyPersonal Bible">
     <meta property="og:description" content="Install the MyPersonal Bible Android app with a guided download and setup walkthrough.">
-    <meta property="og:url" content="{{ request.url }}">
-    <meta property="og:image" content="{{ url_for('static', filename='img/app-icon.jpg', _external=True) }}">
+    <meta property="og:url" content="{{ canonical_url }}">
+    <meta property="og:image" content="{{ site_url('/static/img/og-image.png') }}">
     <meta property="og:site_name" content="MyPersonal Bible">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Install Android App - MyPersonal Bible">
     <meta name="twitter:description" content="Install the MyPersonal Bible Android app with a guided download and setup walkthrough.">
-    <meta name="twitter:image" content="{{ url_for('static', filename='img/app-icon.jpg', _external=True) }}">
-    <link rel="canonical" href="{{ request.url }}">
+    <meta name="twitter:image" content="{{ site_url('/static/img/og-image.png') }}">
+    <link rel="canonical" href="{{ canonical_url }}">
+    <link rel="icon" type="image/png" sizes="96x96" href="{{ url_for('static', filename='img/icon-96.png') }}">
     <title>Install Android App - MyPersonal Bible</title>
 
     <!-- Bootstrap & Fonts -->
